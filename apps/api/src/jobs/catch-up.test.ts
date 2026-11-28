@@ -31,6 +31,8 @@ describe('scheduled jobs', () => {
     expect(autoJobsOn({ NODE_ENV: 'production', AUTO_JOBS: '' })).toBe(false);
     expect(autoJobsOn({ NODE_ENV: 'production', AUTO_JOBS: 'on' })).toBe(true);
     expect(autoJobsOn({ NODE_ENV: 'development', AUTO_JOBS: 'off' })).toBe(false);
+    // What `migrate` sees when the stack does not pass the variable at all.
+    expect(autoJobsOn({ NODE_ENV: 'production' })).toBe(false);
   });
 
   it('forwards a cron message to its queue while pg-boss runs as the app role', async (ctx) => {
@@ -38,7 +40,7 @@ describe('scheduled jobs', () => {
     const on = (pool: TestDb['app']) => ({ executeSql: (text: string, values: unknown[]) => pool.query(text, values) });
     const owner = new PgBoss({ db: on(db.admin), supervise: false, schedule: false });
     await owner.start();
-    await createJobQueues(owner);
+    await createJobQueues(owner, true);
     await owner.stop({ graceful: false });
 
     const app = new PgBoss({ db: on(db.app), cronWorkerIntervalSeconds: 1 });
@@ -53,6 +55,27 @@ describe('scheduled jobs', () => {
       await done;
     } finally {
       await app.stop({ graceful: false });
+    }
+  }, 40_000);
+
+  it('keeps no cron queue while the jobs are off, so going back to an older version runs nothing', async (ctx) => {
+    if (!db) return ctx.skip();
+    const pool = db.admin;
+    const owner = new PgBoss({ db: { executeSql: (text: string, values: unknown[]) => pool.query(text, values) }, supervise: false, schedule: false });
+    await owner.start();
+    try {
+      await createJobQueues(owner, true);
+      expect(await owner.getQueue(CRON_QUEUE)).not.toBeNull();
+      await owner.send(CRON_QUEUE, { name: 'send-notifications' }); // as after the jobs have run
+      // Switched off (twice: every deploy runs this again).
+      await createJobQueues(owner, false);
+      await createJobQueues(owner, false);
+      expect(await owner.getQueue(CRON_QUEUE)).toBeNull();
+      expect(await owner.getQueue('send-notifications')).not.toBeNull();
+      await createJobQueues(owner, true);
+      expect(await owner.getQueue(CRON_QUEUE)).not.toBeNull();
+    } finally {
+      await owner.stop({ graceful: false });
     }
   }, 40_000);
 

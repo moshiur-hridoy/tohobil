@@ -43,6 +43,16 @@ it on (ASSUMPTIONS 136).
 
 To stop all automatic jobs again, set `AUTO_JOBS=off` and redeploy.
 
+### Going back to an older version
+
+While the jobs are off, the database has no job queue to run them from, so setting `TAG` back is enough. If
+you have switched the jobs **on**, do it in two separate updates, because version 1.14.0 and older run the jobs
+whatever `AUTO_JOBS` says (ASSUMPTIONS 141):
+
+1. Set `AUTO_JOBS=off`, keep the same `TAG`, update the stack, and wait until it is healthy. This removes the
+   job queue.
+2. Only then set `TAG` to the older version and update the stack again.
+
 ## Monitoring
 
 - Point an external uptime monitor (UptimeRobot, Healthchecks.io, ...) at `GET https://<domain>/api/v1/health`. It returns **503** when the database is unreachable, so a plain HTTP check is enough. It is exempt from rate limiting.

@@ -43,6 +43,8 @@ services:
     restart: 'no'
     environment:
       MIGRATOR_DATABASE_URL: ${MIGRATOR_DATABASE_URL:?set MIGRATOR_DATABASE_URL}
+      # The same value as the api's: the job queue is created only while the jobs are on.
+      AUTO_JOBS: ${AUTO_JOBS:-}
     depends_on:
       db:
         condition: service_healthy

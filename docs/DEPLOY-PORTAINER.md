@@ -138,7 +138,9 @@ Read the dry-run report first (counts, warnings, opening-balance adjustments). T
 3. The `migrate` step runs first, so database changes apply automatically.
 4. Check `/api/v1/health` and the System screen.
 
-Roll back by setting `TAG` back to the previous version. Migrations are forward-only, so for a rollback after a schema change, restore from backup (`docs/RUNBOOK.md`).
+Roll back by setting `TAG` back to the previous version. If the automatic jobs are on, first set
+`AUTO_JOBS=off` and update the stack once on the current version (`docs/RUNBOOK.md`, "Going back to an older
+version"). Migrations are forward-only, so for a rollback after a schema change, restore from backup (`docs/RUNBOOK.md`).
 
 ## 9. Before real money
 

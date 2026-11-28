@@ -7,10 +7,32 @@ import type PgBoss from 'pg-boss';
  */
 export const CRON_QUEUE = '__pgboss__send-it';
 
-/** Create every queue the scheduler needs; run as the role that owns the pg-boss tables. Idempotent. */
-export async function createJobQueues(boss: PgBoss): Promise<void> {
-  await boss.createQueue(CRON_QUEUE);
+/**
+ * Create every queue the scheduler needs; run as the role that owns the pg-boss tables. Idempotent.
+ * The cron queue exists only while the automatic jobs are on, and is removed when they are off: an
+ * older version starts its scheduler whatever AUTO_JOBS says, so going back to one must find no cron
+ * queue (ASSUMPTIONS 141).
+ */
+export async function createJobQueues(boss: PgBoss, jobsOn: boolean): Promise<void> {
+  if (jobsOn) await boss.createQueue(CRON_QUEUE);
+  else await removeCronQueue(boss);
   for (const name of JOB_QUEUES) await boss.createQueue(name, { name, policy: 'singleton' });
+}
+
+/**
+ * pg-boss's `deleteQueue` fails while the queue still holds messages, finished ones included, which is
+ * always the case once the jobs have run. They are the library's own timer messages, so they go first,
+ * in the same transaction (one multi-statement query) and with the queue row locked against a still
+ * running api adding another.
+ */
+async function removeCronQueue(boss: PgBoss): Promise<void> {
+  if (!(await boss.getQueue(CRON_QUEUE))) return;
+  await boss.getDb().executeSql(
+    `SELECT 1 FROM pgboss.queue WHERE name = '${CRON_QUEUE}' FOR UPDATE;
+     DELETE FROM pgboss.job WHERE name = '${CRON_QUEUE}';
+     SELECT pgboss.delete_queue('${CRON_QUEUE}')`,
+    [],
+  );
 }
 
 /** Every pg-boss queue the scheduler works. `pnpm migrate` creates them as the owning role. */

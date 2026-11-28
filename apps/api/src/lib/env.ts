@@ -140,8 +140,9 @@ export function loadEnv(): Env {
   return parseEnv(process.env);
 }
 
-export const autoJobsOn = (env: Pick<Env, 'AUTO_JOBS' | 'NODE_ENV'>): boolean =>
-  env.AUTO_JOBS === 'on' || (env.AUTO_JOBS === '' && env.NODE_ENV !== 'production');
+/** Also read by `migrate`, which gets the raw process environment (no full `Env` there). */
+export const autoJobsOn = (env: { AUTO_JOBS?: string; NODE_ENV?: string }): boolean =>
+  env.AUTO_JOBS === 'on' || (!env.AUTO_JOBS && env.NODE_ENV !== 'production');
 
 /** Maps TRUST_PROXY to Fastify's trustProxy option. */
 export function parseTrustProxy(value: string): boolean | string[] {

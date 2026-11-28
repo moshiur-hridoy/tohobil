@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { runner } from 'node-pg-migrate';
 import PgBoss from 'pg-boss';
 import { createJobQueues } from './jobs/queues';
+import { autoJobsOn } from './lib/env';
 import { createLogger } from './lib/logger';
 
 try {
@@ -58,9 +59,10 @@ async function main(): Promise<void> {
   const boss = new PgBoss({ connectionString: databaseUrl, max: 1, supervise: false, schedule: false });
   boss.on('error', (err) => logger.error({ err }, 'pg-boss install error'));
   await boss.start();
-  await createJobQueues(boss);
+  const jobsOn = autoJobsOn(process.env);
+  await createJobQueues(boss, jobsOn);
   await boss.stop({ graceful: false });
-  logger.info('pg-boss schema and queues ready');
+  logger.info({ jobsOn }, 'pg-boss schema and queues ready');
 }
 
 main().catch((err: unknown) => {

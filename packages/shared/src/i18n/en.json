@@ -658,7 +658,7 @@
     "rent_overdue": "Rent for {stream} for {month} has not arrived yet.",
     "reconciliation_mismatch": "{period}: {account} differs by ৳{diff}.",
     "backup_failed": "Backup failed ({job}). Check immediately.",
-    "final_notice": "{name}, 3 consecutive months of dues and fines are unpaid. Pay ৳{total} within {days} days or membership will be suspended under clause 2.4.",
+    "final_notice": "{name}, 3 consecutive months of dues and fines are unpaid. Pay ৳{total} within {days} days or action will be taken to suspend the membership under clause 2.4.",
     "meeting_reminder": "Monthly meeting on {date} at {time}. The link is in the app.",
     "absence_fine": "{name}, a fine of ৳{amount} was charged for {count} consecutive unexcused absences (goes to the charity fund).",
     "charity_year_end": "Year end: fines and other money still to donate: ৳{amount}.",
@@ -1729,8 +1729,8 @@
       "fine_per_share_paisa": "The fine for each share when dues are late.",
       "warning_after_months": "A member is warned after this many unpaid months in a row.",
       "suspension_after_consecutive_unpaid_months": "Membership is suspended after this many unpaid months in a row.",
-      "final_notice_days": "How long to wait after the final notice before suspending.",
-      "auto_suspend": "Whether the system suspends a member on its own when the conditions are met.",
+      "final_notice_days": "How long to wait after the final notice before a suspension is proposed.",
+      "auto_suspend": "Whether the system suspends a member on its own when the conditions are met. If not, it only drafts a proposal and the members decide by vote.",
       "cash_tracking_by_method": "Off: the fund shows one cash-and-bank total and a payout to a member is taken from it. On: each account is shown on its own and a payout leaves the account it was paid from.",
       "push_to_sms_fallback_hours": "If an app notification is not opened within this time, an SMS is sent.",
       "default_vote_duration_hours": "How long a proposal is open for voting by default.",
@@ -2796,5 +2796,10 @@
     "reversalEffect": "Approving posts a reversing entry: the money returns to the fund's account in the books and leaves the shop's total.",
     "voteInstead": "Buying outside the approval? Put it to a separate vote",
     "voteTitle": "Monthly investment with {{name}}"
+  },
+  "suspensionVote": {
+    "title": "{name}: proposal to suspend the membership",
+    "description": "{days} days after the final notice, {months} months in a row of dues or fines are still unpaid. The membership is suspended only if the members pass this vote and it is carried out.",
+    "reason": "Dues and fines still unpaid after the final notice (clause 2.4)"
   }
 }

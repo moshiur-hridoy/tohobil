@@ -18,7 +18,7 @@ import { arrearsOf, negClass, profitPercent, taka } from '../../lib/money';
 import { charityBalance, fundSplit, shareValue } from '../../lib/nav';
 import { useTimeLeft } from '../../lib/countdown';
 import { advanceOf } from '../../lib/advance';
-import { thisMonthOf } from '../../lib/thisMonth';
+import { dueDateKey, thisMonthOf } from '../../lib/thisMonth';
 import { formatCount } from '../../lib/format';
 import type { AccountBalance, ApprovalRow, DueRow, MatrixResponse, MeetingRow, MemberRow, NavResponse, ProposalSummary } from '../../lib/types';
 import { AheadBadge } from '../../components/AheadBadge';
@@ -157,7 +157,7 @@ export function HomePage() {
                     )}
                     {nextDue && (
                       <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
-                        <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.nextDueOn', { date: fmtDate(nextDue) })}</span>
+                        <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
                       </div>
                     )}
                   </>
@@ -169,7 +169,7 @@ export function HomePage() {
                     {now.amount > 0n ? (
                       <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.thisMonthPart', { amount: taka(now.amount) })} · {daysChip}</span>
                     ) : (
-                      nextDue && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.nextDueOn', { date: fmtDate(nextDue) })}</span>
+                      nextDue && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
                     )}
                   </div>
                 )}

@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import {
   addMonths,
+  bn,
   divRound,
   formatBDT,
   navDeduction,
@@ -97,9 +98,11 @@ export async function transitionMemberStatus(
   reason: string,
   proposalId?: string | null,
   actorId?: string | null,
+  /** When it happened; the status job passes its own clock, which final notices are dated by. */
+  at?: Date,
 ): Promise<void> {
   const nowRes = await db.query(`SELECT now()`);
-  const now = (nowRes.rows[0] as { now: Date }).now;
+  const now = at ?? (nowRes.rows[0] as { now: Date }).now;
 
   await db.query(
     `INSERT INTO member_status_events (member_id, from_status, to_status, reason, proposal_id, created_by, created_at)
@@ -108,6 +111,89 @@ export async function transitionMemberStatus(
   );
 
   await db.query(`UPDATE members SET status = $2 WHERE id = $1`, [memberId, toStatus]);
+}
+
+/**
+ * The final notice that still counts for a warned member: the first one sent since their latest
+ * `warning` event. An older one belongs to arrears that were paid down since (ASSUMPTIONS 139).
+ */
+export async function currentFinalNotice(db: Db, memberId: string): Promise<Date | null> {
+  const row = (await db.query(
+    `SELECT scheduled_for FROM notifications
+     WHERE member_id = $1 AND template = 'final_notice'
+       AND scheduled_for >= COALESCE(
+         (SELECT max(created_at) FROM member_status_events WHERE member_id = $1 AND to_status = 'warning'),
+         '-infinity')
+     ORDER BY scheduled_for ASC LIMIT 1`,
+    [memberId],
+  )).rows[0] as { scheduled_for: Date } | undefined;
+  return row?.scheduled_for ?? null;
+}
+
+const fill = (text: string, vars: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_m, key: string) => vars[key] ?? `{${key}}`);
+
+/**
+ * Suspension is decided by the members (ASSUMPTIONS 140): when a final notice has run out, the system
+ * only drafts the proposal. One draft per notice: none while a suspension proposal is waiting, running
+ * or passed, and none again after one made for this notice was cancelled or voted down.
+ */
+export async function draftSuspensionVote(
+  db: Db,
+  input: { memberId: string; name: string; noticedAt: Date; days: number; months: number; createdBy: string; at: Date },
+): Promise<string | null> {
+  const existing = await db.query(
+    `SELECT 1 FROM proposals
+     WHERE type = 'suspension' AND subject_member_id = $1 AND (status IN ('draft','open','approved') OR created_at >= $2)
+     LIMIT 1`,
+    [input.memberId, input.noticedAt],
+  );
+  if (existing.rows.length > 0) return null;
+  const vars = { name: input.name, days: String(input.days), months: String(input.months) };
+  const res = await db.query(
+    `INSERT INTO proposals (type, title, description, subject_member_id, payload, clause_ref, created_by, created_at)
+     VALUES ('suspension', $2, $3, $1, $4, '2.4', $5, $6) RETURNING id`,
+    [
+      input.memberId,
+      fill(bn.suspensionVote.title, vars),
+      fill(bn.suspensionVote.description, vars),
+      JSON.stringify({ member_id: input.memberId, reason: bn.suspensionVote.reason }),
+      input.createdBy,
+      input.at,
+    ],
+  );
+  const id = (res.rows[0] as { id: string }).id;
+  await audit(db, {
+    actor: null,
+    action: 'proposal.system_draft',
+    entityType: 'proposal',
+    entityId: id,
+    after: { type: 'suspension', member_id: input.memberId, consecutive_unpaid_months: input.months },
+    ip: undefined,
+    deviceId: null,
+  });
+  return id;
+}
+
+/** A draft the system made lapses with the arrears; a vote a person has opened is theirs to decide. */
+export async function cancelSuspensionDrafts(db: Db, memberId: string): Promise<void> {
+  const rows = (await db.query(
+    `UPDATE proposals SET status = 'cancelled'
+     WHERE type = 'suspension' AND subject_member_id = $1 AND status = 'draft' AND payload->>'reason' = $2
+     RETURNING id`,
+    [memberId, bn.suspensionVote.reason],
+  )).rows as Array<{ id: string }>;
+  for (const row of rows) {
+    await audit(db, {
+      actor: null,
+      action: 'proposal.cancel',
+      entityType: 'proposal',
+      entityId: row.id,
+      before: { status: 'draft' },
+      after: { status: 'cancelled', reason: 'Arrears are below the suspension level again' },
+      ip: undefined,
+      deviceId: null,
+    });
+  }
 }
 
 interface MemberFinancials {

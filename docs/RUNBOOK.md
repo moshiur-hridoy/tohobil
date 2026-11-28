@@ -22,8 +22,8 @@ Production environment values must not be placeholders; the API refuses to start
 
 ## Automatic jobs (switching them on)
 
-The scheduled jobs (monthly dues, late fines, reminders, push/SMS sending, vote closing, member warning and
-suspension, nightly checks) run only when `AUTO_JOBS` is `on`. In production it is **off** until you switch
+The scheduled jobs (monthly dues, late fines, reminders, push/SMS sending, vote closing, member warnings, notices and
+suspension drafts, nightly checks) run only when `AUTO_JOBS` is `on`. In production it is **off** until you switch
 it on (ASSUMPTIONS 136).
 
 1. Deploy the new version (`TAG=vX.Y.Z`). The stack was pasted into Portainer's web editor, so this once
@@ -33,7 +33,7 @@ it on (ASSUMPTIONS 136).
 2. In Portainer open the `api` container → **Console** → **Connect**, and run:
    `node dist/cli/jobs-preview.js`
    It changes nothing. It lists the notifications that would be sent, missing monthly dues, the late fines
-   the first run would add, members who would be warned, and votes that would be closed.
+   the first run would add, members who would be warned or noticed, suspension drafts that would be made, warnings that would be removed, and votes that would be closed.
 3. If older months must **not** be fined, add the environment variable `AUTO_FINES_FROM` with the first due
    date to fine, for example `AUTO_FINES_FROM=2026-12-01`, redeploy and run the preview again.
 4. When the list is right, add `AUTO_JOBS=on` and redeploy. The jobs run at their next scheduled time (the

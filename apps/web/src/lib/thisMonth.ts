@@ -30,3 +30,9 @@ export function thisMonthOf(dues: readonly OpenDue[], today: string): ThisMonth 
   const dueDate = open.map((d) => d.due_date).sort()[0] ?? null;
   return { amount, dueDate, daysLeft: dueDate ? daysBetween(today, dueDate) : null };
 }
+
+/** The words for the earliest unpaid due date on the home card: a date behind us is never called "next". */
+export function dueDateKey(date: string, today: string): 'home.nextDueOn' | 'home.dueOnToday' | 'home.dueOnPassed' {
+  if (date === today) return 'home.dueOnToday';
+  return date < today ? 'home.dueOnPassed' : 'home.nextDueOn';
+}

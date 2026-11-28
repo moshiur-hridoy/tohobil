@@ -2,7 +2,10 @@ import type { JobDeps } from '../index';
 import { inTransaction } from '../../lib/tx';
 import { ruleBool, ruleInt } from '../../lib/rules';
 import {
+  cancelSuspensionDrafts,
   computeConsecutiveUnpaidMonths,
+  currentFinalNotice,
+  draftSuspensionVote,
   issueFinalNotice,
   suspendMember,
   transitionMemberStatus,
@@ -28,7 +31,7 @@ export async function statusJob(deps: JobDeps): Promise<void> {
     log: deps.log,
   };
 
-  const auditor = await findAuditorId(deps.pool);
+  const author = await findSystemAuthor(deps.pool);
 
   await inTransaction(deps.pool, async (db) => {
     // Only active/warning members can enter this flow; suspended/exited are excluded.
@@ -49,71 +52,87 @@ export async function statusJob(deps: JobDeps): Promise<void> {
     for (const member of members) {
       const consecutive = await computeConsecutiveUnpaidMonths(db, member.id, today);
 
-      // Active member crosses the courtesy warning threshold.
-      if (member.status === 'active' && consecutive >= warningAfter) {
-        await transitionMemberStatus(
-          db,
-          member.id,
-          'active',
-          'warning',
-          `${consecutive} consecutive month(s) with outstanding dues or fines`,
-          null,
-          null,
-        );
+      // Every status change here is dated by the job's clock and leaves an event and an audit entry.
+      const record = async (from: string, to: string, action: string, reason: string) => {
+        await transitionMemberStatus(db, member.id, from, to, reason, null, null, now);
         await audit(db, {
           actor: null,
-          action: 'member.status.warning',
+          action,
           entityType: 'member',
           entityId: member.id,
-          before: { status: 'active' },
-          after: { status: 'warning', consecutive_unpaid_months: consecutive },
+          before: { status: from },
+          after: { status: to, consecutive_unpaid_months: consecutive },
           ip: undefined,
           deviceId: null,
         });
+      };
+
+      // Active member crosses the courtesy warning threshold. A final notice waits for a later run.
+      if (member.status === 'active') {
+        if (consecutive >= warningAfter) {
+          await record('active', 'warning', 'member.status.warning', `${consecutive} consecutive month(s) with outstanding dues or fines`);
+        }
+        continue;
       }
 
-      // Warning member has hit the suspension threshold -> final notice on first occurrence.
-      if (member.status === 'warning' && consecutive >= suspensionAfter) {
-        const finalNotice = (await db.query(
-          `SELECT scheduled_for FROM notifications
-           WHERE member_id = $1 AND template = 'final_notice'
-           ORDER BY scheduled_for ASC LIMIT 1`,
-          [member.id],
-        )).rows[0] as { scheduled_for: Date } | undefined;
+      // Paid down below the suspension level: a draft the system made is no longer wanted.
+      if (consecutive < suspensionAfter) await cancelSuspensionDrafts(db, member.id);
 
-        if (!finalNotice) {
-          await issueFinalNotice(db, statusDeps, member.id);
-        } else {
-          const ageMs = now.getTime() - new Date(finalNotice.scheduled_for).getTime();
-          if (autoSuspend && ageMs >= finalNoticeDays * 24 * 3600_000) {
-            // Auto-suspend: create an executed proposal directly (no vote, see 18.5).
-            const proposalRes = await db.query(
-              `INSERT INTO proposals
-                 (type, title, description, subject_member_id, payload, status,
-                  created_by, opens_at, closes_at, basis, threshold_kind,
-                  eligible_count, eligible_weight, threshold, threshold_weight,
-                  yes_count, yes_weight, finalized_at, executed_at, executed_by,
-                  clause_ref)
-               VALUES (
-                 'suspension', $2, $3, $1, $4, 'executed',
-                 $5, now(), now(), 'member', 'majority', 0, 0, 0, 0, 0, 0,
-                 now(), now(), $5, '2.4')
-               RETURNING id`,
-              [
-                member.id,
-                `Automated suspension of ${member.code}`,
-                `Final notice issued ${finalNoticeDays} days ago; arrears remain unpaid. System created and executed under clause 2.4. Any member may open a review vote.`,
-                JSON.stringify({
-                  member_id: member.id,
-                  reason: 'Unpaid arrears after final notice (clause 2.4)',
-                }),
-                auditor,
-              ],
-            );
-            const proposalId = (proposalRes.rows[0] as { id: string }).id;
-            await suspendMember(db, statusDeps, member.id, proposalId, auditor);
-          }
+      // Paid down below the warning level (one month owed is only fined): the warning is lifted.
+      if (consecutive < warningAfter) {
+        await record('warning', 'active', 'member.status.warning_cleared', `Warning lifted: ${consecutive} consecutive month(s) outstanding`);
+        continue;
+      }
+
+      const noticedAt = await currentFinalNotice(db, member.id);
+
+      // Below the suspension level again: the old notice lapses, so the next time starts with a new one.
+      if (consecutive < suspensionAfter) {
+        if (noticedAt) {
+          await record('warning', 'warning', 'member.status.final_notice_lapsed', `Final notice lapsed: ${consecutive} consecutive month(s) outstanding`);
         }
+        continue;
+      }
+
+      // Warning member at the suspension threshold: final notice first, anything further only after its days.
+      if (!noticedAt) {
+        await issueFinalNotice(db, statusDeps, member.id);
+        continue;
+      }
+      if (now.getTime() - noticedAt.getTime() < finalNoticeDays * 24 * 3600_000) continue;
+
+      if (!autoSuspend) {
+        // The members decide: only a draft is made (ASSUMPTIONS 140).
+        if (author) {
+          await draftSuspensionVote(db, { memberId: member.id, name: member.full_name, noticedAt, days: finalNoticeDays, months: consecutive, createdBy: author, at: now });
+        }
+      } else {
+        // Only if the members switch the rule back on: an executed proposal with no vote (18.5).
+        const proposalRes = await db.query(
+          `INSERT INTO proposals
+             (type, title, description, subject_member_id, payload, status,
+              created_by, opens_at, closes_at, basis, threshold_kind,
+              eligible_count, eligible_weight, threshold, threshold_weight,
+              yes_count, yes_weight, finalized_at, executed_at, executed_by,
+              clause_ref)
+           VALUES (
+             'suspension', $2, $3, $1, $4, 'executed',
+             $5, now(), now(), 'member', 'majority', 0, 0, 0, 0, 0, 0,
+             now(), now(), $5, '2.4')
+           RETURNING id`,
+          [
+            member.id,
+            `Automated suspension of ${member.code}`,
+            `Final notice issued ${finalNoticeDays} days ago; arrears remain unpaid. System created and executed under clause 2.4. Any member may open a review vote.`,
+            JSON.stringify({
+              member_id: member.id,
+              reason: 'Unpaid arrears after final notice (clause 2.4)',
+            }),
+            author,
+          ],
+        );
+        const proposalId = (proposalRes.rows[0] as { id: string }).id;
+        await suspendMember(db, statusDeps, member.id, proposalId, author);
       }
     }
 
@@ -135,11 +154,12 @@ export async function statusJob(deps: JobDeps): Promise<void> {
   });
 }
 
-async function findAuditorId(pool: JobDeps['pool']): Promise<string | undefined> {
+/** Who a system-made proposal is recorded under: the auditor, or the cashier when there is none. */
+async function findSystemAuthor(pool: JobDeps['pool']): Promise<string | undefined> {
   const res = await pool.query(
     `SELECT u.id FROM users u
-     WHERE 'auditor' = ANY(u.roles) AND u.status <> 'disabled'
-     ORDER BY u.id LIMIT 1`,
+     WHERE ('auditor' = ANY(u.roles) OR 'cashier' = ANY(u.roles)) AND u.status <> 'disabled'
+     ORDER BY ('auditor' = ANY(u.roles)) DESC, u.id LIMIT 1`,
   );
   return (res.rows[0] as { id: string } | undefined)?.id;
 }

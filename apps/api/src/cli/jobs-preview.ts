@@ -4,7 +4,8 @@ import { lateFineCandidates, lastFineRun } from '../fines/service';
 import { ruleInt } from '../jobs/workers/util';
 import { createPool } from '../lib/db';
 import { autoJobsOn, loadEnv } from '../lib/env';
-import { computeConsecutiveUnpaidMonths } from '../members/status';
+import { ruleBool } from '../lib/rules';
+import { computeConsecutiveUnpaidMonths, currentFinalNotice } from '../members/status';
 import { STALE_AFTER_MS } from '../notifications/service';
 
 /**
@@ -59,15 +60,29 @@ async function main(): Promise<void> {
       console.log('\nMember status the first run would change:');
       const members = await db.query(`SELECT id, code, status FROM members WHERE status IN ('active','warning') ORDER BY code`);
       let changes = 0;
+      const asOf = `${today.slice(0, 7)}-01`;
+      const noticeDays = await ruleInt(pool, clock, 'final_notice_days', 7);
+      const autoSuspend = await ruleBool(pool, 'auto_suspend', asOf);
+      const after = autoSuspend ? 'suspension follows automatically after the notice period' : 'a suspension vote is drafted after the notice period';
       for (const m of members.rows as Array<{ id: string; code: string; status: string }>) {
         const months = await computeConsecutiveUnpaidMonths(db, m.id, today);
-        const warn = m.status === 'active' && months >= warnAfter;
-        const notice = (m.status === 'warning' || warn) && months >= noticeAfter;
-        if (!warn && !notice) continue;
+        const what: string[] = [];
+        if (m.status === 'active') {
+          // The job warns on one run and gives the final notice on a later one, a day apart.
+          if (months >= warnAfter) what.push('warning');
+          if (months >= warnAfter && months >= noticeAfter) what.push(`final notice the next day (${after})`);
+        } else if (months < warnAfter) {
+          what.push('warning will be removed');
+        } else if (months >= noticeAfter) {
+          const noticedAt = await currentFinalNotice(db, m.id);
+          if (!noticedAt) what.push(`final notice (${after})`);
+          else if (clock.now().getTime() - noticedAt.getTime() >= noticeDays * 24 * 3600_000) {
+            what.push(autoSuspend ? 'SUSPENSION on the first run' : 'a draft suspension proposal, unless one exists (suspended only if a vote passes)');
+          }
+        }
+        if (what.length === 0) continue;
         changes += 1;
-        // The job warns on one run and gives the final notice on a later one, a day apart.
-        const steps = [warn ? 'warning' : '', notice ? `final notice${warn ? ' the next day' : ''} (suspension may follow automatically)` : ''];
-        console.log(`  ${m.code}: ${months} unpaid months -> ${steps.filter(Boolean).join(', then ')}`);
+        console.log(`  ${m.code}: ${months} unpaid months -> ${what.join(', then ')}`);
       }
       if (changes === 0) console.log('  none');
 

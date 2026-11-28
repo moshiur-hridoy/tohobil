@@ -175,7 +175,7 @@ describe('member status machine', () => {
     expect(notices.map((n) => n.channel).sort()).toEqual(['push', 'sms']);
   });
 
-  test('auto-suspension runs after final_notice_days when auto_suspend is true', async () => {
+  test('auto-suspension runs after final_notice_days only when the members switched auto_suspend on', async () => {
     const m = fund.members.M06;
     const pushCalls: PushCall[] = [];
     const smsCalls: SmsCall[] = [];
@@ -185,6 +185,8 @@ describe('member status machine', () => {
     await db!.admin.query(`DELETE FROM notifications WHERE member_id = $1`, [m]);
     await db!.admin.query(`DELETE FROM member_status_events WHERE member_id = $1`, [m]);
     await setupMemberArrears(db!, m, ['2026-10', '2026-11', '2026-12']);
+    // Off by default (ASSUMPTIONS 140): switched on for January 2027 only (rules are read as of the 1st).
+    await db!.admin.query(`INSERT INTO rules (key, value, valid_from, clause_ref) VALUES ('auto_suspend', 'true', '2027-01-01', '2.4'), ('auto_suspend', 'false', '2027-01-02', '2.4')`);
 
     // Run today: this queues the final notice.
     await statusJob({ ...deps, env: testEnv } as unknown as Parameters<typeof statusJob>[0]);
@@ -218,7 +220,93 @@ describe('member status machine', () => {
       subject_member_id: m,
     });
   });
+
+  /** Pays a month's due in full, as a confirmed cashier entry does. */
+  async function payDue(memberId: string, period: string) {
+    const payment = (await db!.admin.query(
+      `INSERT INTO payments (member_id, amount_paisa, method, paid_at, status, source, unallocated_paisa, confirmed_at)
+       VALUES ($1, 1500, 'cash', now(), 'confirmed', 'cashier_entry', 0, now()) RETURNING id`,
+      [memberId],
+    )).rows[0] as { id: string };
+    await db!.admin.query(
+      `INSERT INTO payment_allocations (payment_id, due_id, amount_paisa)
+       SELECT $1, id, 1500 FROM dues WHERE member_id = $2 AND period = $3 AND kind = 'monthly'`,
+      [payment.id, memberId, period],
+    );
+  }
+  const runStatusJob = async (day: string) => {
+    clock.set(new Date(`${day}T10:00:00Z`));
+    await statusJob({ ...makeDeps(db!, clock, [], []), env: testEnv } as unknown as Parameters<typeof statusJob>[0]);
+  };
+  const statusOf = async (memberId: string) =>
+    ((await db!.admin.query(`SELECT status FROM members WHERE id = $1`, [memberId])).rows[0] as { status: string }).status;
+  const draftsFor = async (memberId: string) =>
+    ((await db!.admin.query(
+      `SELECT status FROM proposals WHERE type = 'suspension' AND subject_member_id = $1 ORDER BY created_at`,
+      [memberId],
+    )).rows as Array<{ status: string }>).map((r) => r.status);
+  const noticesTo = async (memberId: string) =>
+    ((await db!.admin.query(
+      `SELECT count(*)::int AS n FROM notifications WHERE member_id = $1 AND template = 'final_notice' AND channel = 'push'`,
+      [memberId],
+    )).rows[0] as { n: number }).n;
+
+  test('a warning is lifted once only one month is left unpaid, and one month alone never warns', async () => {
+    const m = fund.members.M07;
+    await setupMemberArrears(db!, m, ['2026-11', '2026-12'], 0);
+    await runStatusJob('2026-12-25');
+    expect(await statusOf(m)).toBe('warning');
+
+    await payDue(m, '2026-12'); // November is still owed
+    await runStatusJob('2026-12-26');
+    expect(await statusOf(m)).toBe('active');
+    await runStatusJob('2026-12-27');
+    expect(await statusOf(m)).toBe('active');
+  });
+
+  test('a final notice lapses when the arrears drop, so the next time gets a new notice, and only a vote can suspend', async () => {
+    const m = fund.members.M02;
+    await setupMemberArrears(db!, m, ['2026-10', '2026-11', '2026-12'], 0);
+    await runStatusJob('2026-12-22'); // warning
+    await runStatusJob('2026-12-23'); // first final notice
+    expect(await noticesTo(m)).toBe(1);
+
+    await payDue(m, '2026-10'); // two months left: still warned, no suspension
+    await runStatusJob('2026-12-24');
+    expect(await statusOf(m)).toBe('warning');
+
+    // January goes unpaid too, long after the old notice: not suspended on the spot.
+    await setupMemberArrears(db!, m, ['2027-01'], 0);
+    await runStatusJob('2027-01-25');
+    expect(await statusOf(m)).toBe('warning');
+    expect(await noticesTo(m)).toBe(2);
+    await runStatusJob('2027-01-30'); // inside the new notice's seven days
+    expect(await statusOf(m)).toBe('warning');
+
+    // The notice has run out: nobody is suspended, the members get a draft to vote on.
+    await runStatusJob('2027-02-02');
+    await runStatusJob('2027-02-03');
+    expect(await statusOf(m)).toBe('warning');
+    expect(await draftsFor(m)).toEqual(['draft']);
+
+    // Paying down cancels the system's draft; falling behind again starts over with a notice.
+    await payDue(m, '2026-11');
+    await runStatusJob('2027-02-04');
+    expect(await draftsFor(m)).toEqual(['cancelled']);
+
+    await setupMemberArrears(db!, m, ['2027-02'], 0);
+    await runStatusJob('2027-02-25'); // new notice
+    await runStatusJob('2027-03-05');
+    expect(await draftsFor(m)).toEqual(['cancelled', 'draft']);
+
+    // A draft the members or the cashier turned down is not made again for the same notice.
+    await db!.admin.query(`UPDATE proposals SET status = 'cancelled' WHERE subject_member_id = $1 AND status = 'draft'`, [m]);
+    await runStatusJob('2027-03-06');
+    expect(await draftsFor(m)).toEqual(['cancelled', 'cancelled']);
+    expect(await statusOf(m)).toBe('warning');
+  });
 });
+
 
 describe('settlement NAV invariant', () => {
   let db: TestDb | null = null;

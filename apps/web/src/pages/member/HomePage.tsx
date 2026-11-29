@@ -1,10 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addMonths } from '@barakah/shared';
 import { useTranslation } from 'react-i18next';
 import { ListSkeleton, Skeleton } from '../../components/Skeleton';
-import { PullToRefresh } from '../../components/PullToRefresh';
 import { LoadError } from '../../components/StateViews';
 import { Chip, Icon } from '../../components/ui';
 import { ProposalVoteCard } from '../../components/ProposalVoteCard';
@@ -29,7 +28,6 @@ const AVATAR = ['bg-accent-soft text-accent', 'bg-blue-bg text-blue', 'bg-vio-bg
 export function HomePage() {
   const { t } = useTranslation();
   const { me } = useAuth();
-  const qc = useQueryClient();
   // The amounts count up on the first visit after the app opens or reloads, not on every return.
   const intro = useFirstVisit();
 
@@ -97,158 +95,134 @@ export function HomePage() {
   const daysChip =
     now.daysLeft === null ? null : now.daysLeft > 0 ? t('home.daysLeft', { days: formatCount(now.daysLeft) }) : t(now.daysLeft === 0 ? 'home.lastDayToday' : 'home.datePassed');
 
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ['members'] }),
-      qc.invalidateQueries({ queryKey: ['balances'] }),
-      qc.invalidateQueries({ queryKey: ['nav'] }),
-      qc.invalidateQueries({ queryKey: ['dues'] }),
-      qc.invalidateQueries({ queryKey: ['member', me?.member_id] }),
-      qc.invalidateQueries({ queryKey: ['matrix'] }),
-      qc.invalidateQueries({ queryKey: ['meetings', 'next'] }),
-      qc.invalidateQueries({ queryKey: ['proposals'] }),
-    ]);
-
   if (members.error) return <div className="p-4"><LoadError error={members.error} onRetry={() => void members.refetch()} /></div>;
 
   return (
-    <PullToRefresh onRefresh={refresh}>
-      <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
-        {/* Outstanding hero card */}
-        <section className={`relative overflow-hidden rounded-xl bg-hero p-5 text-on-hero ${owed > 0n ? 'hero-alert' : gold ? 'hero-gold' : ''}`} aria-labelledby="home-outstanding">
-          <svg aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" className={`absolute -right-[50px] -top-[60px] ${gold ? 'text-hero-action opacity-[0.28]' : 'opacity-[0.14]'}`}>
-            <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" strokeWidth="2" />
-            <circle cx="100" cy="100" r="66" fill="none" stroke="currentColor" strokeWidth="2" />
-            <circle cx="100" cy="100" r="36" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          <div className="relative">
-            <h2 id="home-outstanding" className="flex items-center gap-2.5 text-sm font-normal">
-              <span className="grid h-8 w-8 place-items-center rounded-md bg-hero-icon">
-                <Icon d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18 M16 14.5h2" size={18} />
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
+      {/* Outstanding hero card */}
+      <section className={`relative overflow-hidden rounded-xl bg-hero p-5 text-on-hero ${owed > 0n ? 'hero-alert' : gold ? 'hero-gold' : ''}`} aria-labelledby="home-outstanding">
+        <svg aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" className={`absolute -right-[50px] -top-[60px] ${gold ? 'text-hero-action opacity-[0.28]' : 'opacity-[0.14]'}`}>
+          <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" strokeWidth="2" />
+          <circle cx="100" cy="100" r="66" fill="none" stroke="currentColor" strokeWidth="2" />
+          <circle cx="100" cy="100" r="36" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        <div className="relative">
+          <h2 id="home-outstanding" className="flex items-center gap-2.5 text-sm font-normal">
+            <span className="grid h-8 w-8 place-items-center rounded-md bg-hero-icon">
+              <Icon d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18 M16 14.5h2" size={18} />
+            </span>
+            {t(owed > 0n ? (now.amount > 0n ? 'home.toPayTotal' : 'home.myOutstanding') : now.amount > 0n ? 'home.toPayThisMonth' : 'home.myOutstanding')}
+            {gold && (
+              <span className="ml-auto rounded-sm border border-hero-action px-2.5 py-0.5 text-xs font-semibold text-hero-action">
+                ★ {t('home.advanceBadge')}
               </span>
-              {t(owed > 0n ? (now.amount > 0n ? 'home.toPayTotal' : 'home.myOutstanding') : now.amount > 0n ? 'home.toPayThisMonth' : 'home.myOutstanding')}
-              {gold && (
-                <span className="ml-auto rounded-sm border border-hero-action px-2.5 py-0.5 text-xs font-semibold text-hero-action">
-                  ★ {t('home.advanceBadge')}
-                </span>
+            )}
+          </h2>
+          {!mine ? (
+            <Skeleton className="mt-3 h-10 w-40" />
+          ) : (
+            <>
+              <p className="mt-2.5 text-display font-bold leading-[1.15]"><AnimatedTaka paisa={toPay} intro={intro} /></p>
+              {owed === 0n && now.amount > 0n ? (
+                <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
+                  <span className={`rounded-sm px-2.5 py-1 ${now.daysLeft !== null && now.daysLeft <= 3 ? 'bg-on-hero font-semibold text-hero' : 'bg-hero-chip'}`}>{dueChip}</span>
+                </div>
+              ) : owed === 0n ? (
+                <>
+                  <p className="mt-2.5 text-sm">{t('home.outstandingNone')}</p>
+                  {nextDue && (
+                    <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
+                      <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
+                  {/* Only as a part of a bigger total: alone it would repeat the title and the figure above (owner). */}
+                  {principal > 0n && principal !== toPay && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.overdue')} {taka(principal)}</span>}
+                  {fines > 0n && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.fines')} {taka(fines)}</span>}
+                  {now.amount > 0n ? (
+                    <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.thisMonthPart', { amount: taka(now.amount) })} · {daysChip}</span>
+                  ) : (
+                    nextDue && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
+                  )}
+                </div>
               )}
-            </h2>
-            {!mine ? (
-              <Skeleton className="mt-3 h-10 w-40" />
-            ) : (
-              <>
-                <p className="mt-2.5 text-display font-bold leading-[1.15]"><AnimatedTaka paisa={toPay} intro={intro} /></p>
-                {owed === 0n && now.amount > 0n ? (
-                  <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
-                    <span className={`rounded-sm px-2.5 py-1 ${now.daysLeft !== null && now.daysLeft <= 3 ? 'bg-on-hero font-semibold text-hero' : 'bg-hero-chip'}`}>{dueChip}</span>
-                  </div>
-                ) : owed === 0n ? (
-                  <>
-                    <p className="mt-2.5 text-sm">{t('home.outstandingNone')}</p>
-                    {advance && advance.months > 0 && advance.through && (
-                      <p className="mt-1.5 text-body font-semibold text-hero-action">
-                        {t('home.advanceMonths', { months: formatCount(advance.months), month: fmtPeriod(advance.through) })}
-                      </p>
-                    )}
-                    {advance && advance.extra > 0n && (
-                      <p className="mt-1 text-meta">
-                        {t(advance.months > 0 ? 'home.advanceExtra' : 'home.advanceCredit', { amount: taka(advance.extra) })}
-                      </p>
-                    )}
-                    {nextDue && (
-                      <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
-                        <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="mt-2.5 flex flex-wrap gap-2 text-meta">
-                    {/* Only as a part of a bigger total: alone it would repeat the title and the figure above (owner). */}
-                    {principal > 0n && principal !== toPay && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.overdue')} {taka(principal)}</span>}
-                    {fines > 0n && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.fines')} {taka(fines)}</span>}
-                    {now.amount > 0n ? (
-                      <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t('home.thisMonthPart', { amount: taka(now.amount) })} · {daysChip}</span>
-                    ) : (
-                      nextDue && <span className="rounded-sm bg-hero-chip px-2.5 py-1">{t(dueDateKey(nextDue, today), { date: fmtDate(nextDue) })}</span>
-                    )}
-                  </div>
-                )}
-                {mine.under_verification && (
-                  <p role="status" className="mt-3 rounded-md bg-warn-bg p-2.5 text-sm text-warn">
-                    <strong>{t('home.underVerification')}.</strong> {t('home.underVerificationHint')}
-                  </p>
-                )}
-                <Link to="/pay" className="btn btn-lg mt-[18px] w-full bg-hero-action text-on-hero-action">
-                  {toPay === 0n ? t('home.payAdvance') : t('home.payNow')}
-                  <Icon d="M5 12h14 M13 6l6 6-6 6" size={20} sw={2} />
-                </Link>
-              </>
-            )}
+              {mine.under_verification && (
+                <p role="status" className="mt-3 rounded-md bg-warn-bg p-2.5 text-sm text-warn">
+                  <strong>{t('home.underVerification')}.</strong> {t('home.underVerificationHint')}
+                </p>
+              )}
+              <Link to="/pay" className="btn btn-lg mt-[18px] w-full bg-hero-action text-on-hero-action">
+                {toPay === 0n ? t('home.payAdvance') : t('home.payNow')}
+                <Icon d="M5 12h14 M13 6l6 6-6 6" size={20} sw={2} />
+              </Link>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Running votes sit right under the big card, to vote from here (owner). */}
+      {openVotes.map((p) => (
+        <RunningVote key={p.id} proposal={p} />
+      ))}
+
+      <FundCard nav={nav.data} intro={intro} />
+
+      <section className="grid grid-cols-2 gap-3">
+        {mine?.status !== 'inactive' && <MyShareTile nav={nav.data} mine={mine} credit={myCredit} toPay={toPay} intro={intro} />}
+        <div className={`min-w-0 rounded-lg border border-border bg-card p-3.5 ${mine?.status === 'inactive' ? 'col-span-2' : ''}`}>
+          <Chip tone="bg-blue-bg text-blue" d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5" />
+          <h2 className="mt-2.5 text-meta font-normal text-muted">{t('home.myCapital')}</h2>
+          <p className="mt-0.5 text-heading font-bold [overflow-wrap:anywhere]">{mine && myCredit !== null ? <AnimatedTaka paisa={BigInt(mine.capital_paisa) - myCredit} intro={intro} /> : '…'}</p>
+          {mine && <p className="mt-0.5 text-xs text-muted">{t('home.sharesCount', { count: mine.shares })}</p>}
+          {myCredit !== null && myCredit > 0n && <p className="text-xs font-semibold text-accent">{t('home.capitalAdvance', { amount: taka(myCredit) })}</p>}
+        </div>
+        {/* Charity balance (18.2): fines and riba are donated at year end, never fund income */}
+        <div className="col-span-2 rounded-lg border border-border bg-card px-3.5 py-3">
+          <div className="flex items-center gap-3">
+            <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+            <h2 className="flex-1 text-meta font-normal text-muted">{t('home.charityToDonate')}</h2>
+            <p className="text-title font-bold">{accounts.data ? <AnimatedTaka paisa={charityBalance(accounts.data.items)} intro={intro} /> : '…'}</p>
           </div>
+          {/* For the cashier, who counts the money: cash without the sadaqah, plus the sadaqah, is all the cash held. */}
+          {isCashier && cashSplit && (
+            <p className="mt-1.5 text-right text-xs text-muted">
+              {t('home.charityCashNote', { cash: taka(cashSplit.cash - cashSplit.charity), charity: taka(cashSplit.charity), total: taka(cashSplit.cash) })}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {isAuditor && waitingApprovals > 0 && (
+        <Link to="/approvals" className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-foreground">
+          <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M5 12l4 4 10-10" />
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-bold">{t('home.approvalsWaiting', { count: waitingApprovals })}</div>
+            <div className="truncate text-meta text-ink2">{t('home.approvalsWaitingSub')}</div>
+          </div>
+          <span className="text-muted"><Icon d="M9 5l7 7-7 7" sw={2} /></span>
+        </Link>
+      )}
+
+      {nextMeeting?.date && nextMeeting.time && (
+        <section className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5" aria-labelledby="home-meeting">
+          <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3" />
+          <div className="min-w-0 flex-1">
+            <h2 id="home-meeting" className="text-meta font-normal text-muted">{t('meetings.nextMeeting')}</h2>
+            <p className="text-base font-bold">{fmtDate(nextMeeting.date)} · {fmtClock(t, nextMeeting.time)}</p>
+            {nextMeeting.notes && <p className="truncate text-meta text-ink2">{nextMeeting.notes}</p>}
+          </div>
+          {nextMeeting.link && (
+            <a href={nextMeeting.link} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm shrink-0">
+              {t('meetings.join')}
+            </a>
+          )}
         </section>
+      )}
 
-        {/* Running votes sit right under the big card, to vote from here (owner). */}
-        {openVotes.map((p) => (
-          <RunningVote key={p.id} proposal={p} />
-        ))}
-
-        <FundCard nav={nav.data} intro={intro} />
-
-        <section className="grid grid-cols-2 gap-3">
-          {mine?.status !== 'inactive' && <MyShareTile nav={nav.data} mine={mine} credit={myCredit} toPay={toPay} intro={intro} />}
-          <div className={`min-w-0 rounded-lg border border-border bg-card p-3.5 ${mine?.status === 'inactive' ? 'col-span-2' : ''}`}>
-            <Chip tone="bg-blue-bg text-blue" d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5" />
-            <h2 className="mt-2.5 text-meta font-normal text-muted">{t('home.myCapital')}</h2>
-            <p className="mt-0.5 text-heading font-bold [overflow-wrap:anywhere]">{mine && myCredit !== null ? <AnimatedTaka paisa={BigInt(mine.capital_paisa) - myCredit} intro={intro} /> : '…'}</p>
-            {mine && <p className="mt-0.5 text-xs text-muted">{t('home.sharesCount', { count: mine.shares })}</p>}
-            {myCredit !== null && myCredit > 0n && <p className="text-xs font-semibold text-accent">{t('home.capitalAdvance', { amount: taka(myCredit) })}</p>}
-          </div>
-          {/* Charity balance (18.2): fines and riba are donated at year end, never fund income */}
-          <div className="col-span-2 rounded-lg border border-border bg-card px-3.5 py-3">
-            <div className="flex items-center gap-3">
-              <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-              <h2 className="flex-1 text-meta font-normal text-muted">{t('home.charityToDonate')}</h2>
-              <p className="text-title font-bold">{accounts.data ? <AnimatedTaka paisa={charityBalance(accounts.data.items)} intro={intro} /> : '…'}</p>
-            </div>
-            {/* For the cashier, who counts the money: cash without the sadaqah, plus the sadaqah, is all the cash held. */}
-            {isCashier && cashSplit && (
-              <p className="mt-1.5 text-right text-xs text-muted">
-                {t('home.charityCashNote', { cash: taka(cashSplit.cash - cashSplit.charity), charity: taka(cashSplit.charity), total: taka(cashSplit.cash) })}
-              </p>
-            )}
-          </div>
-        </section>
-
-        {isAuditor && waitingApprovals > 0 && (
-          <Link to="/approvals" className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-foreground">
-            <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M5 12l4 4 10-10" />
-            <div className="min-w-0 flex-1">
-              <div className="text-base font-bold">{t('home.approvalsWaiting', { count: waitingApprovals })}</div>
-              <div className="truncate text-meta text-ink2">{t('home.approvalsWaitingSub')}</div>
-            </div>
-            <span className="text-muted"><Icon d="M9 5l7 7-7 7" sw={2} /></span>
-          </Link>
-        )}
-
-        {nextMeeting?.date && nextMeeting.time && (
-          <section className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5" aria-labelledby="home-meeting">
-            <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3" />
-            <div className="min-w-0 flex-1">
-              <h2 id="home-meeting" className="text-meta font-normal text-muted">{t('meetings.nextMeeting')}</h2>
-              <p className="text-base font-bold">{fmtDate(nextMeeting.date)} · {fmtClock(t, nextMeeting.time)}</p>
-              {nextMeeting.notes && <p className="truncate text-meta text-ink2">{nextMeeting.notes}</p>}
-            </div>
-            {nextMeeting.link && (
-              <a href={nextMeeting.link} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm shrink-0">
-                {t('meetings.join')}
-              </a>
-            )}
-          </section>
-        )}
-
-        <EveryoneStanding members={members.data?.items} intro={intro} />
-      </div>
-    </PullToRefresh>
+      <EveryoneStanding members={members.data?.items} intro={intro} />
+    </div>
   );
 }
 
@@ -265,8 +239,9 @@ function pct(part: bigint, whole: bigint): string {
 
 /**
  * The fund's total from `GET /nav` (latest shop values): the fund's own cash plus what is invested.
- * The sadaqah fund, levy money held and anything owed to others come off the cash, named in small
- * print under it; the members' advance stays in (docs/ASSUMPTIONS.md 121). Taps through to Assets.
+ * The cash shows as the usable balance: the sadaqah fund, levy money held and anything owed to others
+ * are already off it. Small print names the last two when there are any; the sadaqah has its own card
+ * (docs/ASSUMPTIONS.md 151). The members' advance stays in (121). Taps through to Assets.
  */
 function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean }) {
   const { t } = useTranslation();
@@ -275,7 +250,6 @@ function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean
   const investedBar = split && split.invested > 0n ? split.invested : 0n;
   const less = split
     ? ([
-        ['home.split.lessCharity', split.charity],
         ['home.split.lessLevy', split.levy],
         ['home.split.lessOwed', split.otherOwed],
       ] as const).filter(([, paisa]) => paisa !== 0n)
@@ -438,12 +412,10 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
         <Chip tone="bg-accent-soft text-accent" d="M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1 M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M20 20v-1a4 4 0 0 0-3-3.8 M16 4.2a3.5 3.5 0 0 1 0 6.6" />
         <h2 id="home-everyone" className="min-w-0 flex-1 text-base font-bold">{t('home.everyoneInMonth')}</h2>
         {matrix.data && rows.length > 0 && (
-          <span className="flex flex-none items-center gap-2">
-            <span aria-hidden="true" className="h-2 w-24 overflow-hidden rounded-full bg-track">
-              <span className="block h-full bg-accent" style={{ width: `${(paidCount / rows.length) * 100}%` }} />
-            </span>
-            <span className="text-sm font-bold text-accent">{paidCount}/{rows.length}</span>
-          </span>
+          <StatusPill
+            status={paidCount === rows.length ? 'paid' : 'pending'}
+            label={paidCount === rows.length ? t('home.allPaid') : t('home.paidOf', { paid: formatCount(paidCount), total: formatCount(rows.length) })}
+          />
         )}
       </div>
 
@@ -472,12 +444,12 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                 <li key={m.member_id} className={`flex min-h-[58px] items-center gap-3 border-border px-4 py-2 ${i ? 'border-t' : ''} ${isMe ? 'bg-accent-soft' : ''}`}>
                   <Avatar fileId={m.member_photo_file_id} fallback={m.member_name.trim().charAt(0)} className={`h-[34px] w-[34px] text-sm font-bold ${isMe ? 'bg-accent-fill text-on-accent' : AVATAR[i % AVATAR.length]}`} />
                   <div className="min-w-0 flex-1">
-                    <div className={`flex min-w-0 items-center gap-1.5 text-body ${isMe ? 'font-bold' : 'font-medium'}`}><span className="shrink-0 text-xs font-normal text-muted tabular-nums">{m.member_code}</span><span className="truncate">{m.member_name}</span><RoleBadges roles={rolesById.get(m.member_id)} /><AheadBadge months={m.ahead_months} /></div>
-                    {owed !== undefined && (
-                      <div className={`text-xs ${owed > 0n ? 'font-semibold text-bad' : 'text-muted'}`}>
-                        {owed > 0n ? t('home.totalOwed', { amount: taka(owed) }) : t('home.noArrears')}
-                      </div>
-                    )}
+                    <div className={`flex min-w-0 items-center gap-1.5 text-body ${isMe ? 'font-bold' : 'font-medium'}`}><span className="shrink-0 text-xs font-normal text-muted tabular-nums">{m.member_code}</span><span className="truncate">{m.member_name}</span><RoleBadges roles={rolesById.get(m.member_id)} /></div>
+                    {/* Under the name, so the months-ahead chip never cuts it short: what is owed comes first (owner). */}
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">
+                      {owed !== undefined && owed > 0n && <span className="text-xs font-semibold text-bad">{t('home.totalOwed', { amount: taka(owed) })}</span>}
+                      <AheadBadge months={m.ahead_months} />
+                    </div>
                   </div>
                   <StatusPill status={cell?.pending && !settled ? 'pending' : cell?.advance ? 'advance' : (cell?.status ?? 'unpaid')} />
                 </li>

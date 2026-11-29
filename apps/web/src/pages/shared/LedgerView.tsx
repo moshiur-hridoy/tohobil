@@ -7,7 +7,6 @@ import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { RemarkLine } from '../../components/EntryRemarks';
 import { BackButton, Icon, DateInput } from '../../components/ui';
 import { ListSkeleton } from '../../components/Skeleton';
-import { PullToRefresh } from '../../components/PullToRefresh';
 import { Empty, LoadError } from '../../components/StateViews';
 import { api } from '../../lib/api';
 import { uuid } from '../../lib/uuid';
@@ -253,133 +252,131 @@ export function LedgerView({ variant, children }: { variant: 'member' | 'admin';
   }
 
   return (
-    <PullToRefresh onRefresh={refresh}>
-      <div className="space-y-3 p-4">
-        <header className="flex items-start justify-between gap-3">
-          <BackButton fallback="/menu" />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-2xl font-bold">{t('ledgerPage.title')}</h2>
-            <p className="text-muted">{t('ledgerPage.subtitle')}</p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary h-10 shrink-0 gap-1.5 px-3 text-foreground"
-            onClick={() => void verify.refetch()}
-            disabled={verify.isFetching}
-          >
-            <Icon d={ICONS.shield} size={16} />
-            {t('ledgerPage.verify')}
-          </button>
-        </header>
-
-        {/* Always two columns, so no label is ever cut short. */}
-        <section aria-label={t('ledgerPage.filters')} className="grid grid-cols-2 gap-x-2 gap-y-3">
-          <label className="min-w-0 text-xs font-medium text-muted">
-            {t('ledgerPage.memberFilter')}
-            <select className={`${field} mt-1 w-full`} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-              <option value="">{t('ledgerPage.anyMember')}</option>
-              {members.data?.items.map((m) => (
-                <option key={m.id} value={m.id}>{m.code} {m.full_name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="min-w-0 text-xs font-medium text-muted">
-            {t('ledgerPage.account')}
-            <select className={`${field} mt-1 w-full`} value={account} onChange={(e) => setAccount(e.target.value)}>
-              <option value="">{t('ledgerPage.anyAccount')}</option>
-              <AccountOptions />
-            </select>
-          </label>
-          <label className="min-w-0 text-xs font-medium text-muted">
-            {t('common.from')}
-            <DateInput className={`${field} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label className="min-w-0 text-xs font-medium text-muted">
-            {t('common.to')}
-            <DateInput className={`${field} mt-1`} value={to} onChange={(e) => setTo(e.target.value)} />
-          </label>
-        </section>
-        <div className="flex items-center justify-between gap-2">
-          {account || memberId || from || to ? (
-            <button
-              type="button"
-              className="h-9 rounded-md px-2 text-sm font-semibold text-accent"
-              onClick={() => { setAccount(''); setMemberId(''); setFrom(''); setTo(''); }}
-            >
-              {t('ledgerEntry.clearFilters')}
-            </button>
-          ) : <span />}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm text-foreground"
-            onClick={() => setOrder(order === 'desc' ? 'asc' : 'desc')}
-          >
-            {order === 'desc' ? t('ledgerPage.newestFirst') : t('ledgerPage.oldestFirst')}
-            <span aria-hidden="true">⇅</span>
-          </button>
+    <div className="space-y-3 p-4">
+      <header className="flex items-start justify-between gap-3">
+        <BackButton fallback="/menu" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-2xl font-bold">{t('ledgerPage.title')}</h2>
+          <p className="text-muted">{t('ledgerPage.subtitle')}</p>
         </div>
-
-        {verify.data && (
-          <p role="status" className={verify.data.ok ? 'text-ok' : 'text-bad'}>
-            {verify.data.ok ? t('ledgerPage.verifyOk', { n: formatCount(verify.data.count), seq: localDigits(verify.data.last_seq ?? '-') }) : t('ledgerPage.verifyBad', { n: formatCount(verify.data.issues_total) })}
-          </p>
-        )}
-        {verify.error && <LoadError error={verify.error} />}
-        {notice && <p role="status" className="text-ok">{notice}</p>}
-
-        {q.error ? (
-          <LoadError error={q.error} onRetry={() => void q.refetch()} />
-        ) : !q.data ? (
-          <ListSkeleton rows={5} />
-        ) : rows.length === 0 ? (
-          <Empty text={t('ledgerPage.empty')} />
-        ) : (
-          <ul className="space-y-2">
-            {rows.map((r) => (
-              <li key={r.seq} className={`rounded-lg border border-border p-3.5 ${r.open_objections > 0 ? 'bg-bad-bg' : 'bg-card'}`}>
-                <EntryBody
-                  r={r}
-                  details
-                  action={
-                    canObject && (
-                      <button type="button" onClick={() => { attempt.current = uuid(); setNotice(null); setObjectTo(r); }} className="btn btn-secondary btn-sm shrink-0 text-foreground">
-                        {t('ledgerPage.objectButton')}
-                      </button>
-                    )
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {q.hasNextPage && (
-          <button type="button" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} className="btn btn-secondary w-full text-foreground">
-            {t('common.loadMore')}
-          </button>
-        )}
-
-        <ConfirmSheet
-          open={!!objectTo}
-          onClose={() => setObjectTo(null)}
-          title={t('ledgerPage.objectTitle', { seq: localDigits(objectTo?.seq ?? '') })}
-          confirmLabel={t('common.submit')}
-          canConfirm={objectText.trim().length >= 3}
-          onConfirm={submitObjection}
+        <button
+          type="button"
+          className="btn btn-secondary h-10 shrink-0 gap-1.5 px-3 text-foreground"
+          onClick={() => void verify.refetch()}
+          disabled={verify.isFetching}
         >
-          {objectTo && <EntryBody r={objectTo} />}
-          <p className="text-muted">{t('ledgerPage.objectBody')}</p>
-          <textarea
-            aria-label={t('ledgerPage.objectPlaceholder')}
-            placeholder={t('ledgerPage.objectPlaceholder')}
-            className="field min-h-24 w-full"
-            maxLength={1000}
-            value={objectText}
-            onChange={(e) => setObjectText(e.target.value)}
-          />
-        </ConfirmSheet>
+          <Icon d={ICONS.shield} size={16} />
+          {t('ledgerPage.verify')}
+        </button>
+      </header>
+
+      {/* Always two columns, so no label is ever cut short. */}
+      <section aria-label={t('ledgerPage.filters')} className="grid grid-cols-2 gap-x-2 gap-y-3">
+        <label className="min-w-0 text-xs font-medium text-muted">
+          {t('ledgerPage.memberFilter')}
+          <select className={`${field} mt-1 w-full`} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+            <option value="">{t('ledgerPage.anyMember')}</option>
+            {members.data?.items.map((m) => (
+              <option key={m.id} value={m.id}>{m.code} {m.full_name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0 text-xs font-medium text-muted">
+          {t('ledgerPage.account')}
+          <select className={`${field} mt-1 w-full`} value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">{t('ledgerPage.anyAccount')}</option>
+            <AccountOptions />
+          </select>
+        </label>
+        <label className="min-w-0 text-xs font-medium text-muted">
+          {t('common.from')}
+          <DateInput className={`${field} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="min-w-0 text-xs font-medium text-muted">
+          {t('common.to')}
+          <DateInput className={`${field} mt-1`} value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
+      </section>
+      <div className="flex items-center justify-between gap-2">
+        {account || memberId || from || to ? (
+          <button
+            type="button"
+            className="h-9 rounded-md px-2 text-sm font-semibold text-accent"
+            onClick={() => { setAccount(''); setMemberId(''); setFrom(''); setTo(''); }}
+          >
+            {t('ledgerEntry.clearFilters')}
+          </button>
+        ) : <span />}
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm text-foreground"
+          onClick={() => setOrder(order === 'desc' ? 'asc' : 'desc')}
+        >
+          {order === 'desc' ? t('ledgerPage.newestFirst') : t('ledgerPage.oldestFirst')}
+          <span aria-hidden="true">⇅</span>
+        </button>
       </div>
-    </PullToRefresh>
+
+      {verify.data && (
+        <p role="status" className={verify.data.ok ? 'text-ok' : 'text-bad'}>
+          {verify.data.ok ? t('ledgerPage.verifyOk', { n: formatCount(verify.data.count), seq: localDigits(verify.data.last_seq ?? '-') }) : t('ledgerPage.verifyBad', { n: formatCount(verify.data.issues_total) })}
+        </p>
+      )}
+      {verify.error && <LoadError error={verify.error} />}
+      {notice && <p role="status" className="text-ok">{notice}</p>}
+
+      {q.error ? (
+        <LoadError error={q.error} onRetry={() => void q.refetch()} />
+      ) : !q.data ? (
+        <ListSkeleton rows={5} />
+      ) : rows.length === 0 ? (
+        <Empty text={t('ledgerPage.empty')} />
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((r) => (
+            <li key={r.seq} className={`rounded-lg border border-border p-3.5 ${r.open_objections > 0 ? 'bg-bad-bg' : 'bg-card'}`}>
+              <EntryBody
+                r={r}
+                details
+                action={
+                  canObject && (
+                    <button type="button" onClick={() => { attempt.current = uuid(); setNotice(null); setObjectTo(r); }} className="btn btn-secondary btn-sm shrink-0 text-foreground">
+                      {t('ledgerPage.objectButton')}
+                    </button>
+                  )
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {q.hasNextPage && (
+        <button type="button" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} className="btn btn-secondary w-full text-foreground">
+          {t('common.loadMore')}
+        </button>
+      )}
+
+      <ConfirmSheet
+        open={!!objectTo}
+        onClose={() => setObjectTo(null)}
+        title={t('ledgerPage.objectTitle', { seq: localDigits(objectTo?.seq ?? '') })}
+        confirmLabel={t('common.submit')}
+        canConfirm={objectText.trim().length >= 3}
+        onConfirm={submitObjection}
+      >
+        {objectTo && <EntryBody r={objectTo} />}
+        <p className="text-muted">{t('ledgerPage.objectBody')}</p>
+        <textarea
+          aria-label={t('ledgerPage.objectPlaceholder')}
+          placeholder={t('ledgerPage.objectPlaceholder')}
+          className="field min-h-24 w-full"
+          maxLength={1000}
+          value={objectText}
+          onChange={(e) => setObjectText(e.target.value)}
+        />
+      </ConfirmSheet>
+    </div>
   );
 }
 

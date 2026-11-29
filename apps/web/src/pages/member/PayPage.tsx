@@ -8,7 +8,6 @@ import { FilePicker } from '../../components/FilePicker';
 import { ConfirmSheet, SheetRow } from '../../components/ConfirmSheet';
 import { CopyButton } from '../../components/CopyButton';
 import { ListSkeleton } from '../../components/Skeleton';
-import { PullToRefresh } from '../../components/PullToRefresh';
 import { Empty, LoadError } from '../../components/StateViews';
 import { StatusPill } from '../../components/StatusPill';
 import { api } from '../../lib/api';
@@ -66,7 +65,7 @@ export function PayPage() {
   const openFines = (fines.data?.items ?? []).filter((f) => BigInt(f.outstanding_paisa) > 0n && f.status !== 'waived' && f.status !== 'cancelled');
 
   return (
-    <PullToRefresh onRefresh={refresh}>
+    <>
       <PageHeader
         title={t('payment.title')}
         subtitle={t('pay.subtitle')}
@@ -99,7 +98,7 @@ export function PayPage() {
         )}
         <History memberId={me?.member_id} />
       </div>
-    </PullToRefresh>
+    </>
   );
 }
 

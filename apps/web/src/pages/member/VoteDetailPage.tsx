@@ -7,7 +7,7 @@ import { Chip, Icon } from '../../components/ui';
 import { ProposalDetails } from '../../components/ProposalDetails';
 import { ListSkeleton } from '../../components/Skeleton';
 import { LoadError } from '../../components/StateViews';
-import { StatusPill } from '../../components/StatusPill';
+import { ProposalPill } from '../../components/ProposalCardParts';
 import { VoteCountdown, closesAtText } from '../../components/VoteCountdown';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -95,7 +95,7 @@ export function VoteDetailPage() {
           <Icon d="M15 5l-7 7 7 7" size={22} sw={2} />
         </Link>
         <h1 className="flex-1 pl-1 text-title font-bold">{t('votes.title')}</h1>
-        {d && <StatusPill status={d.status === 'open' ? 'pending' : d.status} label={t(`status.proposal.${d.status}`)} />}
+        {d && <ProposalPill status={d.status} />}
       </header>
 
       {!d ? (

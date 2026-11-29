@@ -188,6 +188,12 @@
 }
 
 @layer base {
+  /* Dragging past the top or bottom stays still: no bounce and no browser pull-to-refresh
+     (owner choice, docs/ASSUMPTIONS.md 149). */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
   input[type='checkbox'],
   input[type='radio'] {
     accent-color: var(--accent-fill);

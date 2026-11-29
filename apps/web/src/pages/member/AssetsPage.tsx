@@ -1,8 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ListSkeleton, Skeleton } from '../../components/Skeleton';
-import { PullToRefresh } from '../../components/PullToRefresh';
 import { LoadError } from '../../components/StateViews';
 import { api } from '../../lib/api';
 import { fmtDate } from '../../lib/dates';
@@ -65,7 +64,6 @@ function isStale(valueAsOf: string | null): boolean {
 
 export function AssetsPage() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
 
   const assets = useQuery({
     queryKey: ['assets'],
@@ -80,12 +78,6 @@ export function AssetsPage() {
     queryKey: ['partners'],
     queryFn: () => api<{ items: PartnerRow[] }>('/partners'),
   });
-
-  const refresh = () => Promise.all([
-    qc.invalidateQueries({ queryKey: ['assets'] }),
-    qc.invalidateQueries({ queryKey: ['nav'] }),
-    qc.invalidateQueries({ queryKey: ['partners'] }),
-  ]);
 
   const stale = nav.data?.stale_valuations ?? [];
 
@@ -108,34 +100,32 @@ export function AssetsPage() {
   }
 
   return (
-    <PullToRefresh onRefresh={refresh}>
-      <div className="flex min-h-screen flex-col bg-background">
-        <header className="px-4 pt-5 pb-2">
-          <h1 className="text-2xl font-bold">{t('assets.fundAssets')}</h1>
-          <p className="text-sm text-muted">{t('assets.allAssetStatus')}</p>
-        </header>
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="px-4 pt-5 pb-2">
+        <h1 className="text-2xl font-bold">{t('assets.fundAssets')}</h1>
+        <p className="text-sm text-muted">{t('assets.allAssetStatus')}</p>
+      </header>
 
-        <main className="flex-1 space-y-3 overflow-y-auto px-4 py-2 pb-4">
-          <SummaryCard nav={nav.data} assets={assets.data?.items} />
-          {stale.length > 0 && <StaleValuations items={stale} />}
+      <main className="flex-1 space-y-3 overflow-y-auto px-4 py-2 pb-4">
+        <SummaryCard nav={nav.data} assets={assets.data?.items} />
+        {stale.length > 0 && <StaleValuations items={stale} />}
 
-          {!assets.data || !partners.data ? (
-            <ListSkeleton rows={3} />
-          ) : active.length === 0 ? (
-            <p className="py-8 text-center text-muted">{t('common.noData')}</p>
-          ) : (
-            <>
-              <h2 className="flex items-baseline gap-1.5 px-1 pt-2 text-body font-bold">
-                {t('assets.investments')}
-                <span className="text-sm font-normal text-muted">· {formatCount(shops.length + own.length)}</span>
-              </h2>
-              {shops.map((s) => <ShopCard key={s.partner.id} partner={s.partner} items={s.items} />)}
-              {own.map((asset) => <AssetCard key={asset.id} asset={asset} />)}
-            </>
-          )}
-        </main>
-      </div>
-    </PullToRefresh>
+        {!assets.data || !partners.data ? (
+          <ListSkeleton rows={3} />
+        ) : active.length === 0 ? (
+          <p className="py-8 text-center text-muted">{t('common.noData')}</p>
+        ) : (
+          <>
+            <h2 className="flex items-baseline gap-1.5 px-1 pt-2 text-body font-bold">
+              {t('assets.investments')}
+              <span className="text-sm font-normal text-muted">· {formatCount(shops.length + own.length)}</span>
+            </h2>
+            {shops.map((s) => <ShopCard key={s.partner.id} partner={s.partner} items={s.items} />)}
+            {own.map((asset) => <AssetCard key={asset.id} asset={asset} />)}
+          </>
+        )}
+      </main>
+    </div>
   );
 }
 

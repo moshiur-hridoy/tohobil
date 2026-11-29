@@ -40,7 +40,7 @@ Use the semantic names only (`bg-card`, `text-accent`). Never a hex value or a `
 | Waiting | `text-warn` `bg-warn-bg` | `#8f5a00` | `#fbbf24` | Pending, running vote |
 | Owed or refused | `text-bad` `bg-bad-bg` | `#b3302a` | `#f87171` | Overdue, rejected, destructive |
 
-A finished state ("executed") is grey, not green. The member's "+" pay button is white (`bg-fab`). New text and background pairs go into `contrast.test.ts` (WCAG AA).
+A finished state is grey, not green, except a proposal's pill (`<ProposalPill>`): light green once carried out, light red once rejected, cancelled or lapsed. The member's "+" pay button is white (`bg-fab`). New text and background pairs go into `contrast.test.ts` (WCAG AA).
 
 **Logo.** The wordmark (`components/Logo.tsx`) takes the primary colour, so it matches the buttons: green on light, lime on dark, with the "FOUNDATION" letters in the button's text colour. "BARAKAH" follows the text colour. On the dark brand panel of the sign-in screens add `logo-on-hero`, which keeps it lime in both themes. The app icon and splash screen stay lime.
 

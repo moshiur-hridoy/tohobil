@@ -85,15 +85,25 @@ export function VoteMeter({ tally, status, voted, eligible, showNeed = false }: 
   );
 }
 
-const pillStatus = (status: string) => (status === 'open' ? 'pending' : status);
+/** How a vote ended shows in its pill (owner): light green once carried out, light red once it will not happen. */
+const PROPOSAL_TONE: Record<string, string> = {
+  executed: 'bg-ok-bg text-ok',
+  rejected: 'bg-bad-bg text-bad',
+  cancelled: 'bg-bad-bg text-bad',
+  lapsed: 'bg-bad-bg text-bad',
+};
+
+export function ProposalPill({ status }: { status: string }) {
+  const { t } = useTranslation();
+  return <StatusPill status={status === 'open' ? 'pending' : status} label={t(`status.proposal.${status}`)} tone={PROPOSAL_TONE[status]} />;
+}
 
 /** The status pill, with the time left beside it while the vote runs; `className` places the pair. */
 export function PillWithTimeLeft({ status, closesAt, className = 'ml-auto justify-end' }: { status: string; closesAt: string | null; className?: string }) {
-  const { t } = useTranslation();
   return (
     <span className={`flex flex-wrap items-center gap-2 ${className}`}>
       {status === 'open' && closesAt && <CountdownChip closesAt={closesAt} />}
-      <StatusPill status={pillStatus(status)} label={t(`status.proposal.${status}`)} />
+      <ProposalPill status={status} />
     </span>
   );
 }

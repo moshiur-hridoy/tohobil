@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '../../components/admin';
 import { ProposalVoteCard } from '../../components/ProposalVoteCard';
 import { PageHeader } from '../../components/ui';
 import { ListSkeleton } from '../../components/Skeleton';
-import { PullToRefresh } from '../../components/PullToRefresh';
 import { Empty, LoadError } from '../../components/StateViews';
 import { api } from '../../lib/api';
 import { formatCount } from '../../lib/format';
@@ -20,7 +19,6 @@ type Tab = (typeof TABS)[number];
 
 export function VotesPage() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('active');
 
   const proposals = useQuery({
@@ -28,15 +26,13 @@ export function VotesPage() {
     queryFn: () => api<{ items: ProposalSummary[]; next_cursor: string | null }>(`/proposals?limit=${LIMIT}`),
   });
 
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['proposals'] })]);
-
   const open = proposals.data?.items.filter((p) => p.status === 'open') ?? [];
   const past = proposals.data?.items.filter((p) => FINAL_STATUSES.has(p.status)) ?? [];
   const lists: Record<Tab, ProposalSummary[]> = { active: open, all: [...open, ...past] };
   const shown = lists[tab];
 
   return (
-    <PullToRefresh onRefresh={refresh}>
+    <>
       <PageHeader title={t('votes.title')} />
       <div className="space-y-4 px-4 pb-4 pt-2">
 
@@ -66,6 +62,6 @@ export function VotesPage() {
           </div>
         )}
       </div>
-    </PullToRefresh>
+    </>
   );
 }

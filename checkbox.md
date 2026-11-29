@@ -58,7 +58,7 @@ Legend: `[x]` done, `[ ]` to do.
 - [x] Member screens: Home (real numbers, under-verification state, everyone's month status), Pay (dues, how-to-pay copy buttons, "I have sent money" form, history), Menu extras (ledger, objection button, members and shares list)
 - [x] Cashier screens: Dashboard, Matrix (+CSV), Payments queue (J/K/A/R keys, paste SMS, bulk approve), Ledger
 - [x] Confirmation sheet for every money action, no optimistic UI, error code mapping with request id
-- [x] Loading skeletons, empty states, pull-to-refresh
+- [x] Loading skeletons, empty states (pull-to-refresh removed by owner, ASSUMPTIONS 149)
 - [x] Playwright set up; e2e scenario (1) member submits and cashier confirms
 
 ### Slice 6: Importer, verification, close-out (done, awaiting owner review)

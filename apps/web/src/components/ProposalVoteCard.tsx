@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { PillWithTimeLeft, TurnoutDots, VoteMeter, voteTally, writtenText } from './ProposalCardParts';
+import { PillWithTimeLeft, TurnoutDots, writtenText } from './ProposalCardParts';
 import { api } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import type { ProposalSummary } from '../lib/types';
@@ -18,7 +18,6 @@ export function ProposalVoteCard({ proposal }: { proposal: ProposalSummary }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['proposals'] }),
   });
   const mine = proposal.my_choice ?? null;
-  const tally = voteTally(proposal, t);
   const written = proposal.payload ? writtenText(proposal.payload) : undefined;
   const voters = proposal.voters ?? [];
   return (
@@ -29,11 +28,12 @@ export function ProposalVoteCard({ proposal }: { proposal: ProposalSummary }) {
           <p className="text-base font-bold leading-snug [overflow-wrap:anywhere]">{proposal.title}</p>
           {written && <p className="line-clamp-2 text-sm text-muted [overflow-wrap:anywhere]">{written}</p>}
         </div>
-        {tally.counted && tally.yes !== null && <VoteMeter tally={tally} status={proposal.status} />}
-        {(proposal.can_vote || voters.length > 0) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {proposal.can_vote && <span className="text-sm font-bold">{t('votes.yourVote')}</span>}
-          {voters.length > 0 && <TurnoutDots voters={voters} />}
-        </div>}
+        {proposal.can_vote && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-sm font-bold">{t('votes.yourVote')}</span>
+            {voters.length > 0 && <TurnoutDots voters={voters} />}
+          </div>
+        )}
       </Link>
 
       {proposal.can_vote && (
@@ -59,9 +59,11 @@ export function ProposalVoteCard({ proposal }: { proposal: ProposalSummary }) {
         </div>
       )}
 
-      {/* Under the buttons: beside the title the pair broke apart on a phone (owner). */}
-      <div className="px-4 pb-4">
-        <PillWithTimeLeft status={proposal.status} closesAt={proposal.closes_at} className="justify-between" />
+      {/* Under the buttons: beside the title the pair broke apart on a phone (owner). With no vote to
+          cast, the dots share this line. */}
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-4">
+        <PillWithTimeLeft status={proposal.status} closesAt={proposal.closes_at} className={proposal.can_vote ? 'flex-1 justify-between' : ''} />
+        {!proposal.can_vote && voters.length > 0 && <TurnoutDots voters={voters} />}
       </div>
     </div>
   );

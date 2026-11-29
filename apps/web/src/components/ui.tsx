@@ -107,6 +107,10 @@ export function DateInput({ className = 'field w-full', value, onClick, ...rest 
       <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 right-10 flex items-center overflow-hidden pl-3.5 ${large ? 'text-lead' : 'text-body'} ${value ? '' : 'text-muted'}`}>
         <span className="truncate">{value ? fmtDate(value) : t('common.pickDate')}</span>
       </span>
+      {/* Our own calendar icon: the browser's one is hidden or missing on some phones. */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-muted">
+        <Icon d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" size={18} />
+      </span>
     </span>
   );
 }

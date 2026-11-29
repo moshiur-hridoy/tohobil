@@ -54,9 +54,9 @@
     background-repeat: no-repeat;
     background-position: right 0.875rem center;
   }
-  /* the calendar icon of date inputs follows the theme */
+  /* DateInput draws its own calendar icon; the browser's stays on top, invisible, so a tap on it still opens the picker */
   .field::-webkit-calendar-picker-indicator {
-    opacity: 0.6;
+    opacity: 0;
     cursor: pointer;
   }
   /* A table row that can be pointed at or chosen (`aria-selected`), in a table inset in its card: the

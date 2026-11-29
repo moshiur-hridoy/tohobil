@@ -26,15 +26,28 @@ age -d -i "$KEY" "$LATEST" > "$WORK/db.dump"
 age -d -i "$KEY" "$MANIFEST_FILE" > "$WORK/manifest.json"
 
 chown postgres "$WORK"
-su-exec postgres initdb -D "$PGDATA" -A trust -U postgres > /dev/null
+# Kept quiet unless it fails: on Alpine a successful initdb still warns that there are no system locales.
+su-exec postgres initdb -D "$PGDATA" -A trust -U postgres --encoding=UTF8 > "$WORK/initdb.log" 2>&1 || {
+  cat "$WORK/initdb.log" >&2
+  fail restore-test restore-status.json "$STARTED" "the restore test could not create its throwaway database"
+  exit 1
+}
 su-exec postgres pg_ctl -D "$PGDATA" -w -o "-p 55432 -c listen_addresses='' -c unix_socket_directories='$WORK' -c fsync=off" start > /dev/null
 PSQL=(psql -qAtX -h "$WORK" -p 55432 -U postgres)
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE restore" > /dev/null
-# Roles from the live system do not exist here, so ownership and grants are skipped; the data is what is tested.
-pg_restore --no-owner --no-privileges -h "$WORK" -p 55432 -U postgres -d restore "$WORK/db.dump" > "$WORK/restore.log" 2>&1 || {
-  # pg_restore exits non-zero on harmless warnings (e.g. missing roles); only a missing ledger is fatal.
-  "${PSQL[@]}" -d restore -c "SELECT 1 FROM ledger_entries LIMIT 1" > /dev/null || { cat "$WORK/restore.log" >&2; exit 1; }
-}
+# Roles from the live system do not exist here, so ownership and grants are skipped; with those left out a
+# good backup restores without a single error, so any error fails the test and its first line is reported.
+RC=0
+pg_restore --no-owner --no-privileges -h "$WORK" -p 55432 -U postgres -d restore "$WORK/db.dump" > "$WORK/restore.log" 2>&1 || RC=$?
+if [ "$RC" -ne 0 ]; then
+  ERRORS="$(grep -c '^pg_restore: error:' "$WORK/restore.log" || true)"
+  FIRST="$(grep -m1 '^pg_restore: error:' "$WORK/restore.log" || tail -n 1 "$WORK/restore.log")"
+  MSG="restore failed with $ERRORS error(s): $(printf '%s' "${FIRST#pg_restore: error: }" | cut -c1-200)"
+  { grep '^pg_restore: error:' "$WORK/restore.log" | head -n 5; } >&2 || true
+  fail restore-test restore-status.json "$STARTED" "$MSG"
+  echo "restore test FAILED: $MSG" >&2
+  exit 1
+fi
 
 # The same canonical form the ledger trigger and the API use (spec 5.6).
 read -r BAD COUNT <<< "$("${PSQL[@]}" -d restore -F ' ' -c "

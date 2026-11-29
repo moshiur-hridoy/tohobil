@@ -27,6 +27,8 @@ docker build -q -f infra/backup/Dockerfile -t "$IMAGE" infra/backup > /dev/null
 docker network create "$NET" > /dev/null
 
 echo "==> starting a throwaway PostgreSQL with the real schema"
+# The newest database image, as a release build gets it: a cached older one would hide a version mismatch.
+docker pull -q postgres:16-alpine > /dev/null || echo "    (could not download it; using the cached image)"
 docker run -d --name "$PG" --network "$NET" -e POSTGRES_PASSWORD=smoke postgres:16-alpine > /dev/null
 for _ in $(seq 1 40); do docker exec "$PG" pg_isready -U postgres > /dev/null 2>&1 && break; sleep 1; done
 sleep 2
@@ -44,8 +46,8 @@ RECIPIENTS="$(for k in cashier auditor automation; do grep -o 'age1[a-z0-9]*' "$
 docker volume create "$FILES_VOL" > /dev/null
 docker run --rm -v "$FILES_VOL":/d alpine sh -c "mkdir -p /d/ab && echo 'a stored proof image' > /d/ab/blob" > /dev/null
 
-side() { # script
-  docker run --rm --network "$NET" --entrypoint "$1" \
+side() { # script; the memory limit is the stack's
+  docker run --rm --memory 256m --network "$NET" --entrypoint "$1" \
     -v "$WORK/backups:/backups" -v "$WORK/status:/data/status" -v "$FILES_VOL":/data/files:ro \
     -v "$WORK/keys/automation.key:/run/backup/automation.key:ro" \
     -e "DATABASE_URL=postgres://postgres:smoke@$PG:5432/postgres" -e "BACKUP_AGE_RECIPIENTS=$RECIPIENTS" \

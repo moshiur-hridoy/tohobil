@@ -68,7 +68,9 @@ whatever `AUTO_JOBS` says (ASSUMPTIONS 141):
 What runs by itself (the `backup` container, times in Asia/Dhaka):
 
 - **02:00 every night:** a database dump, encrypted with `age` for three people (cashier, auditor and an automation key), stored on the `backups` volume and, if `RCLONE_REMOTE` is set, copied off-site. The uploaded files are backed up incrementally and encrypted (restic). Old dumps are thinned: everything for 30 days, then only the first backup of each month and the last of each year.
-- **Sunday 03:30:** the restore test. It decrypts the newest backup with the automation key, restores it into a throwaway database, re-checks the whole ledger hash chain and compares every account balance and row count with what the system held when the backup was taken. The result is on the System screen. If it fails, the cashier and auditor get a push and an SMS.
+- **Sunday 03:30:** the restore test. It decrypts the newest backup with the automation key, restores it into a throwaway database, re-checks the whole ledger hash chain and compares every account balance and row count with what the system held when the backup was taken. The result is on the System screen. If it fails, the cashier and auditor get a push and an SMS. Any error while restoring fails the test, and the screen shows the first one.
+
+The `backup` image is built from the same Postgres image as the database, so its tools are never older than the server (`docs/ASSUMPTIONS.md` 142).
 
 Check the System screen at least once a week. Green on both the backup and the restore test is what "safe" means.
 
@@ -98,6 +100,10 @@ docker compose --env-file ../.env exec backup /opt/backup/restore-test.sh
 ```
 
 ### Opening a backup (for example to recover)
+
+Restore with the same Postgres release as the server that made the backup, or a newer one: use the newest
+`postgres:16` image (the stack's `db` image of a recent release). An older minor release can refuse parts of the
+dump (`unrecognized parameter "pg_attver"` is one such case).
 
 ```
 age -d -i cashier.key barakah-YYYYMMDD-HHMMSS.dump.age > barakah.dump

@@ -82,6 +82,13 @@ const PAIRS: Array<[string, string, number]> = [
   ['on-hero', 'hero', 4.5],
   ['on-hero-muted', 'hero', 4.5],
   ['on-hero', 'hero-chip', 4.5],
+  // the gold "paid ahead" tag (a gradient between gold and gold-2)
+  ['on-gold', 'gold', 4.5],
+  ['on-gold', 'gold-2', 4.5],
+  // the sign-in screens' olive brand panel
+  ['on-hero', 'brand-panel', 4.5],
+  ['on-hero-muted', 'brand-panel', 4.5],
+  ['hero-action', 'brand-panel-chip', 3],
   ['on-hero', 'hero-icon', 3],
   ['on-hero-action', 'hero-action', 4.5],
   ['hero-action', 'hero', 3],

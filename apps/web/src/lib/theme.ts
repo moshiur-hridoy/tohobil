@@ -23,7 +23,7 @@ export function setTheme(theme: Theme): void {
 }
 
 /** Which colour token is at the top of the screen: the page background, or the dark brand band of the sign-in screens. */
-type StatusBarTop = 'background' | 'hero';
+type StatusBarTop = 'background' | 'brand-panel';
 let statusBarTop: StatusBarTop = 'background';
 
 /**
@@ -47,7 +47,7 @@ export function watchStatusBar(): void {
 /** For a screen whose top is the dark brand band: the status bar takes that colour while it is shown. */
 export function useHeroStatusBar(): void {
   useEffect(() => {
-    statusBarTop = 'hero';
+    statusBarTop = 'brand-panel';
     syncStatusBar();
     return () => {
       statusBarTop = 'background';

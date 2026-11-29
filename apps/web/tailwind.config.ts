@@ -18,6 +18,8 @@ export default {
     },
     extend: {
       colors: {
+        gold: 'var(--gold)',
+        'on-gold': 'var(--on-gold)',
         ok: 'var(--ok)',
         warn: 'var(--warn)',
         bad: 'var(--bad)',

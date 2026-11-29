@@ -18,7 +18,7 @@ import { dayToIso, fmtDate, fmtInstant, fmtPeriod, todayDhaka } from '../../lib/
 import { paisaToDecimal, parseAmountInput, taka, takaExact } from '../../lib/money';
 import { monthsAhead } from '../../lib/advance';
 import { BKASH_CHARGE_PER_THOUSAND, FILL_ORDER, bkashGross, bkashNet, fillRows, type FillPart } from '../../lib/sendMoney';
-import type { DueRow, FineRow, MandateRow, Page, PaymentDetail, PaymentInstructions, PaymentRow } from '../../lib/types';
+import type { DueRow, FineRow, Page, PaymentDetail, PaymentInstructions, PaymentRow } from '../../lib/types';
 
 const NEEDS_TRX: PaymentMethod[] = ['bkash', 'nagad', 'bank'];
 /** How many months ahead a member can add on the pay page. */
@@ -156,13 +156,6 @@ function SendMoneyForm({
   const currentPeriod = today.slice(0, 7);
   const [purpose, setPurpose] = useState<Purpose>('dues');
   const [chosenMethod, setMethod] = useState<PaymentMethod | null>(null);
-  // Dues sent straight to a shop under its standing approval (ASSUMPTIONS 131); null = the fund's account.
-  const [shopId, setShopId] = useState<string | null>(null);
-  const mandates = useQuery({
-    queryKey: ['mandates'],
-    queryFn: () => api<{ items: MandateRow[] }>('/mandates'),
-    select: (r) => r.items.filter((m) => m.status === 'active'),
-  });
   const [digits, setDigits] = useState('');
   // Cash only: how it was handed over, in the member's own words, for the cashier.
   const [cashNote, setCashNote] = useState('');
@@ -243,7 +236,6 @@ function SendMoneyForm({
     if (!nextAhead) return;
     setAhead((n) => n + 1);
   };
-  const shop = purpose === 'dues' ? (mandates.data?.find((m) => m.partner_id === shopId) ?? null) : null;
 
   // The typed amount, spread over the rows as the confirmation will spread it.
   const parts: FillPart[] = [
@@ -252,13 +244,8 @@ function SendMoneyForm({
         ? [{ key: m.period, amount: m.principal, order: FILL_ORDER.noDueYet }]
         : m.list.map((d) => ({ key: m.period, amount: BigInt(d.outstanding_paisa), order: d.due_date > today ? FILL_ORDER.notYetDue : FILL_ORDER.due })),
     ),
-    // Money sent to a shop never pays a fine (ASSUMPTIONS 131).
-    ...(shop
-      ? []
-      : [
-          ...payable.map((m): FillPart => ({ key: m.period, amount: m.fine, order: FILL_ORDER.fine })),
-          ...looseFines.map((f): FillPart => ({ key: f.id, amount: BigInt(f.outstanding_paisa), order: FILL_ORDER.fine })),
-        ]),
+    ...payable.map((m): FillPart => ({ key: m.period, amount: m.fine, order: FILL_ORDER.fine })),
+    ...looseFines.map((f): FillPart => ({ key: f.id, amount: BigInt(f.outstanding_paisa), order: FILL_ORDER.fine })),
   ];
   const typedPaisa = amountMode ? parseAmountInput(sentText) : null;
   const typedNet = typedPaisa ? bkashNet(BigInt(typedPaisa)) : 0n;
@@ -354,7 +341,6 @@ function SendMoneyForm({
         ...(purpose !== 'dues' ? { purpose } : {}),
         ...(periods.length > 0 ? { for_periods: periods.slice(0, 24) } : {}),
         ...(proof ? { proof_file_id: proof } : {}),
-        ...(shop ? { partner_id: shop.partner_id } : {}),
       },
     });
     setPicked(new Set());
@@ -363,7 +349,6 @@ function SendMoneyForm({
     setDigits('');
     setCashNote('');
     setPurpose('dues');
-    setShopId(null);
     setFile(null);
     setDone(true);
     setSentAmount(takaExact(paisa as string));
@@ -418,7 +403,6 @@ function SendMoneyForm({
           </div>
         )}
 
-        {owed + looseFines.length === 0 && months.length > 0 && <p className="bg-ok-bg px-4 py-3 text-center text-sm font-semibold text-ok">{t('pay.noDuesAhead')}</p>}
         {months.length + looseFines.length === 0 ? (
           <p className="bg-ok-bg p-4 text-center font-semibold text-ok">{t('pay.noDues')}</p>
         ) : (
@@ -501,27 +485,6 @@ function SendMoneyForm({
         </div>
       </Step>
 
-      {purpose === 'dues' && (mandates.data?.length ?? 0) > 0 && (
-        <Step flush title={t('pay.whereTitle')}>
-          <div role="radiogroup" aria-label={t('pay.whereTitle')} className="divide-y divide-border">
-            {[null, ...mandates.data!].map((m) => (
-              <button
-                key={m?.id ?? 'fund'}
-                type="button"
-                role="radio"
-                aria-checked={(shopId ?? null) === (m?.partner_id ?? null)}
-                onClick={() => setShopId(m?.partner_id ?? null)}
-                className={`flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm ${(shopId ?? null) === (m?.partner_id ?? null) ? 'bg-accent-soft font-bold text-accent' : 'text-ink2 hover:bg-hover'}`}
-              >
-                {m ? t('pay.whereShop', { name: m.partner_name }) : t('pay.whereFund')}
-                {(shopId ?? null) === (m?.partner_id ?? null) && <Icon d="M5 12l5 5 9-10" size={18} sw={2.4} />}
-              </button>
-            ))}
-          </div>
-          {shop && <p className="field-hint border-t border-border px-4 py-3">{t(fineTotal > 0n ? 'pay.whereShopFineHint' : 'pay.whereShopHint', { name: shop.partner_name })}</p>}
-        </Step>
-      )}
-
       <Step title={t('pay.step3')} hint={t('pay.step3Hint')}>
         <div className="space-y-3.5">
           {trxNeeded && (
@@ -577,7 +540,6 @@ function SendMoneyForm({
         {sentPaisa && <SheetRow label={t('pay.bkashSent')} value={takaExact(sentPaisa)} />}
         {sentPaisa && <SheetRow label={t('pay.bkashCharge', { rate: takaExact(BKASH_CHARGE_PER_THOUSAND) })} value={`−${takaExact(charge)}`} />}
         <SheetRow label={t('payment.method')} value={PAYMENT_METHOD_LABELS[method].bn} />
-        {shop && <SheetRow label={t('pay.whereTitle')} value={shop.partner_name} />}
         {senderDigits && <SheetRow label={t(method === 'bank' ? 'pay.senderDigitsBank' : 'pay.senderDigitsPhone')} value={senderDigits} />}
         {noteText && <SheetRow label={t('pay.cashNote')} value={<span className="whitespace-pre-line">{noteText}</span>} />}
         <SheetRow label={t('payment.date')} value={fmtDate(date)} />
@@ -683,15 +645,19 @@ function PickRow({ checked, partial, disabled, onToggle, title, sub, subBad, amo
 }) {
   return (
     <li>
-      <label className={`flex min-h-16 items-center gap-3 px-4 py-2.5 ${disabled ? 'cursor-not-allowed opacity-60' : checked ? 'cursor-pointer bg-accent-soft' : partial ? 'cursor-pointer bg-warn-bg' : 'cursor-pointer hover:bg-hover'}`}>
+      <label className={`flex min-h-[4.5rem] items-center gap-3 px-4 py-2.5 ${disabled ? 'cursor-not-allowed opacity-60' : checked ? 'cursor-pointer bg-accent-soft' : partial ? 'cursor-pointer bg-warn-bg' : 'cursor-pointer hover:bg-hover'}`}>
         <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} className="h-5 w-5 shrink-0 accent-[var(--accent-fill)]" />
         <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold">{title}</span>
+          {/* "Paid ahead" sits beside the month; what needs attention stays under the amount. */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-body font-semibold">{title}</span>
+            {status === 'advance' && <StatusPill status={status} />}
+          </span>
           {sub && <span className={`block text-xs ${partial ? 'font-semibold text-warn' : subBad ? 'font-semibold text-bad' : 'text-muted'}`}>{sub}</span>}
         </span>
         <span className="flex flex-col items-end gap-1">
           <span className="text-base font-bold">{amount}</span>
-          <StatusPill status={status} />
+          {status !== 'advance' && <StatusPill status={status} />}
         </span>
       </label>
     </li>

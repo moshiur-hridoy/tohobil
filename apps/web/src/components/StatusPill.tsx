@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 const TONE: Record<string, string> = {
   paid: 'bg-ok-bg text-ok',
   paid_late: 'bg-warn-bg text-warn',
-  advance: 'bg-accent-soft text-accent',
+  advance: 'bg-gold text-on-gold', // paid ahead is gold, as on the home balance card
   confirmed: 'bg-ok-bg text-ok',
   partial: 'bg-warn-bg text-warn',
   pending: 'bg-warn-bg text-warn',

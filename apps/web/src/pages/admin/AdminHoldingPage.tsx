@@ -5,7 +5,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { ListSkeleton } from '../../components/Skeleton';
 import { LoadError } from '../../components/StateViews';
-import { AdminDialog, AdminHeader, AdminPage, BTN_PRIMARY, BTN_SM, BTN_SM_PRIMARY, Card, ICONS, InfoRow, Notice, StatGrid, StatTile } from '../../components/admin';
+import { AdminDialog, AdminHeader, AdminPage, BTN_PRIMARY, BTN_SECONDARY, BTN_SM, BTN_SM_PRIMARY, Card, ICONS, InfoRow, Notice, StatGrid, StatTile } from '../../components/admin';
 import { Icon, DateInput } from '../../components/ui';
 import { FilePicker } from '../../components/FilePicker';
 import { api, apiBlob } from '../../lib/api';
@@ -174,9 +174,9 @@ function HoldingView({ id }: { id: string }) {
             <button type="button" onClick={() => (activeMandate ? setRecordOpen(true) : setBuyOpen(true))} className={BTN_PRIMARY}>
               {t(activeMandate ? 'mandate.addPurchase' : 'holding.addEntry')}
             </button>
-            <button type="button" onClick={() => setValueOpen(true)} className={BTN_SM_PRIMARY.replace('h-9', 'h-11')}>{t('holding.updateValue')}</button>
+            <button type="button" onClick={() => setValueOpen(true)} className={BTN_SECONDARY}>{t('holding.updateValue')}</button>
             {totals.count > 0 && (
-              <button type="button" onClick={() => setWithdrawOpen(true)} className={BTN_SM_PRIMARY.replace('h-9', 'h-11')}>{t('holding.withdraw')}</button>
+              <button type="button" onClick={() => setWithdrawOpen(true)} className={BTN_SECONDARY}>{t('holding.withdraw')}</button>
             )}
           </div>
         )}

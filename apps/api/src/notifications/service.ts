@@ -10,6 +10,7 @@ import {
   dedupeKey,
   nextAllowedSendTime,
   isInQuietHours,
+  NIGHT_TEMPLATES,
 } from './catalog';
 import * as repo from './repo';
 import type { PushSender } from './providers/push';
@@ -162,7 +163,10 @@ export async function sendQueuedNotifications(deps: NotificationDeps, batchSize 
   const now = deps.clock.now();
   // After an outage (or the first start of the jobs) old news must not go out as push or paid SMS.
   await repo.skipStaleNotifications(deps.pool, new Date(now.getTime() - STALE_AFTER_MS));
-  const rows = await repo.fetchDueNotifications(deps.pool, now, batchSize);
+  // Quiet hours are kept here, where everything leaves from: several writers queue a row for "now"
+  // directly (ASSUMPTIONS 148). A held row stays queued and goes out after 08:00.
+  const only = isInQuietHours(now) ? NIGHT_TEMPLATES : undefined;
+  const rows = await repo.fetchDueNotifications(deps.pool, now, batchSize, only);
   if (!rows.length) return 0;
 
   const pushByMember = new Map<string, PushGroup[]>();

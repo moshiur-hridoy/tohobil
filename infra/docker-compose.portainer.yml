@@ -85,6 +85,7 @@ services:
       SHEETS_EXPORT_ENABLED: ${SHEETS_EXPORT_ENABLED:-false}
       AUTO_JOBS: ${AUTO_JOBS:-}
       AUTO_FINES_FROM: ${AUTO_FINES_FROM:-}
+      SEND_NOTIFICATIONS: ${SEND_NOTIFICATIONS:-}
     read_only: true
     tmpfs:
       - /tmp

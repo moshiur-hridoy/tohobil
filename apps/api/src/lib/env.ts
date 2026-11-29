@@ -75,6 +75,11 @@ const envSchema = z
     AUTO_JOBS: z.enum(['on', 'off', '']).default(''),
     /** The job never fines a due dated before this day (YYYY-MM-DD); empty fines every late due. */
     AUTO_FINES_FROM: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD'), z.literal('')]).default(''),
+    /**
+     * `on` delivers waiting notifications while the scheduled jobs are off, and nothing else. The jobs
+     * send them themselves, so it changes nothing when they are on.
+     */
+    SEND_NOTIFICATIONS: z.enum(['on', 'off', '']).default(''),
 
     SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
     SMS_HTTP_URL: z.union([z.string().url(), z.literal('')]).optional(),
@@ -143,6 +148,10 @@ export function loadEnv(): Env {
 /** Also read by `migrate`, which gets the raw process environment (no full `Env` there). */
 export const autoJobsOn = (env: { AUTO_JOBS?: string; NODE_ENV?: string }): boolean =>
   env.AUTO_JOBS === 'on' || (!env.AUTO_JOBS && env.NODE_ENV !== 'production');
+
+/** Whether the send-only timer runs: asked for, and the scheduler is not already sending. */
+export const sendOnlyOn = (env: { SEND_NOTIFICATIONS?: string; AUTO_JOBS?: string; NODE_ENV?: string }): boolean =>
+  env.SEND_NOTIFICATIONS === 'on' && !autoJobsOn(env);
 
 /** Maps TRUST_PROXY to Fastify's trustProxy option. */
 export function parseTrustProxy(value: string): boolean | string[] {

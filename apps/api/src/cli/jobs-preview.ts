@@ -3,7 +3,7 @@ import { addMonths, formatBDT, systemClock } from '@barakah/shared';
 import { lateFineCandidates, lastFineRun } from '../fines/service';
 import { ruleInt } from '../jobs/workers/util';
 import { createPool } from '../lib/db';
-import { autoJobsOn, loadEnv } from '../lib/env';
+import { autoJobsOn, loadEnv, sendOnlyOn } from '../lib/env';
 import { ruleBool } from '../lib/rules';
 import { computeConsecutiveUnpaidMonths, currentFinalNotice } from '../members/status';
 import { STALE_AFTER_MS } from '../notifications/service';
@@ -32,6 +32,7 @@ async function main(): Promise<void> {
       await db.query('BEGIN TRANSACTION READ ONLY');
       console.log(`Preview for ${today}. Nothing is changed.`);
       console.log(`Automatic jobs are currently ${autoJobsOn(env) ? 'ON' : 'OFF'}.`);
+      console.log(`Sending notifications is currently ${autoJobsOn(env) || sendOnlyOn(env) ? 'ON' : 'OFF'}.`);
 
       const notices = await db.query(
         `SELECT channel, scheduled_for < $1 AS stale, count(*)::int AS n FROM notifications

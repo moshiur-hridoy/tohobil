@@ -74,14 +74,16 @@ export async function fetchDueNotifications(
   db: Db,
   now: Date,
   batchSize = 100,
+  /** Only these templates (the night's exceptions); filtered here so held rows do not fill the batch. */
+  only?: readonly NotificationTemplate[],
 ): Promise<NotificationRow[]> {
   const res = await db.query(
     `SELECT ${SELECT_COLUMNS}
      FROM notifications
-     WHERE status = 'queued' AND scheduled_for <= $1
+     WHERE status = 'queued' AND scheduled_for <= $1 AND ($3::text[] IS NULL OR template = ANY($3))
      ORDER BY scheduled_for
      LIMIT $2`,
-    [now, batchSize],
+    [now, batchSize, only ?? null],
   );
   return res.rows as NotificationRow[];
 }

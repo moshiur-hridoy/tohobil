@@ -20,6 +20,26 @@ First start on an empty volume runs `infra/initdb/10-roles.sh`, which creates `b
 
 Production environment values must not be placeholders; the API refuses to start otherwise (`apps/api/src/lib/env.ts`).
 
+## Phone notifications only (without the other jobs)
+
+The jobs below also send the notifications, so while they are off nothing reaches a phone. To send them without
+switching on dues, fines, reminders or vote closing (ASSUMPTIONS 147):
+
+1. Deploy a version that has this switch (`TAG=vX.Y.Z`).
+2. In the `api` container console run `node dist/cli/jobs-preview.js`. "Waiting notifications" shows how many go
+   out at once (anything older than 48 hours is not sent; it stays readable in the app). Between 21:00 and 08:00
+   ordinary ones wait until 08:00; only backup and ledger failure alerts and meeting reminders go at night.
+3. Portainer, the stack, **Editor**: under `api:` → `environment:` add this one line, indented like its neighbours,
+   then **Update the stack**. Add only this line; do not replace the stack text if values were typed into it.
+   `SEND_NOTIFICATIONS: "on"`
+4. The `api` log says `Sending notifications is ON`. Between 08:00 and 21:00, send a notice from the app to a
+   phone that has notifications turned on and check that it arrives within about a minute.
+
+To stop, delete the line (or set it to `"off"`) and update the stack. Waiting SMS rows are processed too: with
+`SMS_PROVIDER=console` they are only written to the log, with a real gateway they are sent and cost money. This
+switch makes no job queue, so going back to an older version needs no extra step; with `AUTO_JOBS=on` it does
+nothing, because the jobs already send.
+
 ## Automatic jobs (switching them on)
 
 The scheduled jobs (monthly dues, late fines, reminders, push/SMS sending, vote closing, member warnings, notices and
@@ -27,9 +47,10 @@ suspension drafts, nightly checks) run only when `AUTO_JOBS` is `on`. In product
 it on (ASSUMPTIONS 136).
 
 1. Deploy the new version (`TAG=vX.Y.Z`). The stack was pasted into Portainer's web editor, so this once
-   also replace its text with the new `infra/docker-compose.portainer.yml`: without the two new lines
-   (`AUTO_JOBS`, `AUTO_FINES_FROM`) the settings below never reach the app. Leave `AUTO_JOBS` empty.
-   Nothing automatic happens yet.
+   also add the new lines from `infra/docker-compose.portainer.yml` (`AUTO_JOBS` under `migrate` and `api`,
+   `AUTO_FINES_FROM` under `api`): without them the settings below never reach the app. Add only those lines;
+   replacing the whole text would remove any value typed into it, such as the push keys. Leave `AUTO_JOBS`
+   empty. Nothing automatic happens yet.
 2. In Portainer open the `api` container → **Console** → **Connect**, and run:
    `node dist/cli/jobs-preview.js`
    It changes nothing. It lists the notifications that would be sent, missing monthly dues, the late fines

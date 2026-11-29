@@ -142,27 +142,22 @@ export const TEMPLATE_META: Record<NotificationTemplate, TemplateMeta> = {
   custodian_assigned: { channels: ['push'], roleRecipients: ['member'] },
 };
 
-function dhakaDateParts(date: Date): { hour: number; date: Date } {
+/** The templates that may reach a phone during quiet hours. */
+export const NIGHT_TEMPLATES = (Object.keys(TEMPLATE_META) as NotificationTemplate[]).filter(
+  (template) => TEMPLATE_META[template].ignoreQuietHours,
+);
+
+function dhakaDateParts(date: Date): { year: number; month: number; day: number; hour: number } {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dhaka',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
     hour12: false,
   }).formatToParts(date);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0';
-  const local = new Date(
-    Number(get('year')),
-    Number(get('month')) - 1,
-    Number(get('day')),
-    Number(get('hour')),
-    Number(get('minute')),
-    Number(get('second')),
-  );
-  return { hour: Number(get('hour')), date: local };
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? '0');
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') };
 }
 
 /** Quiet hours are 21:00 to 08:00 Asia/Dhaka (spec 10, assumption 10). */
@@ -172,12 +167,10 @@ export function isInQuietHours(date: Date): boolean {
 
 /** Round a time up to 08:00 Asia/Dhaka if it falls inside quiet hours for non-exempt templates. */
 export function nextAllowedSendTime(date: Date): Date {
-  const { hour, date: local } = dhakaDateParts(date);
   if (!isInQuietHours(date)) return date;
-  local.setHours(8, 0, 0, 0);
-  local.setDate(local.getDate() + (hour >= 21 ? 1 : 0));
-  // Asia/Dhaka is UTC+6. Convert the local Dhaka wall time back to a real UTC timestamp.
-  return new Date(local.getTime() - 6 * 60 * 60 * 1000);
+  const { year, month, day, hour } = dhakaDateParts(date);
+  // 08:00 in Dhaka (UTC+6, no daylight saving) is 02:00 UTC, whatever the machine's own time zone is.
+  return new Date(Date.UTC(year, month - 1, day + (hour >= 21 ? 1 : 0), 2));
 }
 
 function render(template: string, vars: Record<string, string>): string {

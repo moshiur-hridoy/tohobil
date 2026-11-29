@@ -1,9 +1,10 @@
 import { buildApp } from './app';
 import { createPool } from './lib/db';
-import { autoJobsOn, loadEnv, EnvError } from './lib/env';
+import { autoJobsOn, loadEnv, sendOnlyOn, EnvError } from './lib/env';
 import { createLogger } from './lib/logger';
 import { systemClock } from '@barakah/shared';
 import { createScheduler } from './jobs';
+import { startNotificationSender } from './notifications/sender';
 import { createSmsProvider } from './notifications/providers/sms';
 import { createPushSender, vapidFromEnv } from './notifications/providers/push';
 
@@ -48,6 +49,11 @@ async function main(): Promise<void> {
   const jobsOn = autoJobsOn(env);
   if (jobsOn) await scheduler.start();
   else logger.warn('Automatic jobs are OFF: no dues, fines, reminders or vote closing. See docs/RUNBOOK.md.');
+  const sender = sendOnlyOn(env)
+    ? startNotificationSender({ pool, clock, log: logger, pushSender, smsProvider })
+    : null;
+  if (sender) logger.info('Sending notifications is ON: waiting notifications go out every minute.');
+  else if (!jobsOn) logger.warn('Notifications are NOT sent to phones (SEND_NOTIFICATIONS is not on).');
   logger.info(
     { port: env.PORT, host: env.HOST, version: env.APP_VERSION },
     'Barakah API started',
@@ -60,6 +66,7 @@ async function main(): Promise<void> {
     logger.info({ signal }, 'Shutting down');
     try {
       if (jobsOn) await scheduler.stop();
+      await sender?.stop();
       await app.close();
       await pool.end();
       process.exit(0);

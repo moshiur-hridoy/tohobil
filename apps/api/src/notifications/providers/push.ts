@@ -127,6 +127,8 @@ export class WebPushSender implements PushSender {
             },
             TTL: 24 * 60 * 60,
             urgency: 'high',
+            // A push service that never answers must not hold up every later notification.
+            timeout: 15_000,
           });
           return { ok: true };
         } catch (err) {

@@ -18,9 +18,9 @@ export function systemRoutes(deps: SystemRouteDeps, guards: Guards) {
     const app = instance.withTypeProvider<ZodTypeProvider>();
     const { authenticate, requireRole, requireStepUp } = guards;
 
-    app.get('/system/status', { preHandler: [authenticate, requireRole('cashier', 'auditor')] }, () => systemStatus(deps));
+    app.get('/system/status', { preValidation: [authenticate, requireRole('cashier', 'auditor')] }, () => systemStatus(deps));
 
-    app.post('/system/offline-copy', { preHandler: [authenticate, requireRole('cashier'), requireStepUp] }, async (req, reply) => {
+    app.post('/system/offline-copy', { preValidation: [authenticate, requireRole('cashier'), requireStepUp] }, async (req, reply) => {
       await confirmOfflineCopy(deps, requireAuth(req).id, req.ip);
       return reply.status(204).send();
     });

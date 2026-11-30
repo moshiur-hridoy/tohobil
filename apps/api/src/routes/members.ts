@@ -61,24 +61,24 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
 
     app.get(
       '/members',
-      { preHandler: authenticate, schema: { querystring: memberListQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: memberListQuerySchema } },
       (req) => listMembers(deps, requireAuth(req), req.query),
     );
 
-    app.get('/members/:id', { preHandler: authenticate, schema: { params: idParams } }, (req) =>
+    app.get('/members/:id', { preValidation: authenticate, schema: { params: idParams } }, (req) =>
       getMember(deps, requireAuth(req), req.params.id),
     );
 
     app.patch(
       '/members/me',
-      { preHandler: authenticate, schema: { body: memberUpdateSchema } },
+      { preValidation: authenticate, schema: { body: memberUpdateSchema } },
       (req) => updateOwnProfile(deps, requireAuth(req), req.body, { ip: req.ip }),
     );
 
     app.put(
       '/members/:id/photo',
       {
-        preHandler: [authenticate, requireRole('cashier')],
+        preValidation: [authenticate, requireRole('cashier')],
         schema: { params: idParams, body: memberPhotoSchema },
       },
       (req) => setMemberPhoto(deps, requireAuth(req), req.params.id, req.body, { ip: req.ip }),
@@ -87,7 +87,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
     app.patch(
       '/members/:id/contact',
       {
-        preHandler: [authenticate, requireRole('cashier')],
+        preValidation: [authenticate, requireRole('cashier')],
         schema: { params: idParams, body: memberContactUpdateSchema },
       },
       (req) => updateMemberContact(deps, requireAuth(req), req.params.id, req.body, { ip: req.ip }),
@@ -95,7 +95,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
 
     app.get(
       '/members/:id/status-history',
-      { preHandler: authenticate, schema: { params: idParams } },
+      { preValidation: authenticate, schema: { params: idParams } },
       async (req) => {
         const rows = (
           await deps.pool.query(
@@ -112,7 +112,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
 
     app.post(
       '/members/:id/contact-log',
-      { preHandler: cashierStepUp, schema: { params: idParams, body: contactLogEntrySchema } },
+      { preValidation: cashierStepUp, schema: { params: idParams, body: contactLogEntrySchema } },
       async (req) => {
         const user = requireAuth(req);
         return addContactLogEntry(
@@ -129,7 +129,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
     app.get(
       '/members/:id/contact-log',
       {
-        preHandler: [authenticate, requireRole('cashier')],
+        preValidation: [authenticate, requireRole('cashier')],
         schema: { params: idParams, querystring: z.object({ limit: z.coerce.number().min(1).max(200).default(50) }) },
       },
       async (req) => {
@@ -139,7 +139,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
 
     app.post(
       '/members/:id/reinstate',
-      { preHandler: cashierStepUp, schema: { params: idParams } },
+      { preValidation: cashierStepUp, schema: { params: idParams } },
       async (req) => {
         const user = requireAuth(req);
         await inTransaction(deps.pool, async (tx) =>
@@ -152,13 +152,13 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
     // A prospective member's entry quote (5.9), and a fresh one at today's price once it has lapsed.
     app.get(
       '/members/:id/entry-quote',
-      { preHandler: authenticate, schema: { params: idParams } },
+      { preValidation: authenticate, schema: { params: idParams } },
       async (req) => ({ quote: await currentEntryQuote(deps.pool, deps.clock, req.params.id) }),
     );
 
     app.post(
       '/members/:id/entry-quote',
-      { preHandler: cashierStepUp, schema: { params: idParams } },
+      { preValidation: cashierStepUp, schema: { params: idParams } },
       async (req) => {
         const user = requireAuth(req);
         const entryDeps = { ...statusDeps(deps), log: deps.log as Logger };
@@ -178,7 +178,7 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
     app.get(
       '/members/:id/settlement-estimate',
       {
-        preHandler: [authenticate, requireRole('cashier')],
+        preValidation: [authenticate, requireRole('cashier')],
         schema: { params: idParams, querystring: z.object({ kind: z.enum(SETTLEMENT_KINDS) }) },
       },
       (req) => estimateSettlement(deps.pool, deps.clock, req.params.id, req.query.kind),
@@ -186,13 +186,13 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
 
     app.get(
       '/settlements',
-      { preHandler: authenticate, schema: { querystring: z.object({ member_id: uuidSchema.optional() }) } },
+      { preValidation: authenticate, schema: { querystring: z.object({ member_id: uuidSchema.optional() }) } },
       (req) => listSettlements(deps.pool, requireAuth(req), req.query.member_id),
     );
 
     app.post(
       '/settlements/:id/payouts',
-      { preHandler: cashierStepUp, schema: { params: idParams, body: settlementPayoutSchema } },
+      { preValidation: cashierStepUp, schema: { params: idParams, body: settlementPayoutSchema } },
       async (req) => {
         const user = requireAuth(req);
         const actor: LedgerActor = {
@@ -218,11 +218,11 @@ export function memberRoutes(deps: MemberRouteDeps, guards: Guards) {
       },
     );
 
-    app.get('/share-register', { preHandler: authenticate }, () => listShareRegister(deps.pool));
+    app.get('/share-register', { preValidation: authenticate }, () => listShareRegister(deps.pool));
 
     app.get(
       '/share-holdings',
-      { preHandler: authenticate, schema: { querystring: shareHoldingsQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: shareHoldingsQuerySchema } },
       (req) => listShareHoldings(deps, req.query),
     );
   };

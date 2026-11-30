@@ -18,7 +18,7 @@ export function settingsRoutes(deps: SettingsRouteDeps, guards: Guards) {
 
     // Public whitelist of settings any member may read. Detailed values such as version defaults
     // are exposed through other endpoints (e.g. GET /app/version).
-    app.get('/settings', { preHandler: authenticate }, async () => {
+    app.get('/settings', { preValidation: authenticate }, async () => {
       const res = await deps.pool.query<{ key: string; value: unknown }>(
         `SELECT key, value FROM settings WHERE key = ANY($1)`,
         [settingReadWhitelist],
@@ -31,7 +31,7 @@ export function settingsRoutes(deps: SettingsRouteDeps, guards: Guards) {
     app.patch(
       '/settings',
       {
-        preHandler: [authenticate, requireRole('cashier'), requireStepUp],
+        preValidation: [authenticate, requireRole('cashier'), requireStepUp],
         schema: { body: settingsUpdateSchema },
       },
       async (req, reply) => {

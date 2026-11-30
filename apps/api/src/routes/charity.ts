@@ -19,7 +19,7 @@ export function charityRoutes(deps: CharityRouteDeps, guards: Guards) {
 
     app.get(
       '/charity/donations',
-      { preHandler: [authenticate], schema: { querystring: charityQuerySchema } },
+      { preValidation: [authenticate], schema: { querystring: charityQuerySchema } },
       async (req) => {
         const out = await listCharityDonations(serviceDeps.pool, req.query.from, req.query.to);
         return out;
@@ -28,13 +28,13 @@ export function charityRoutes(deps: CharityRouteDeps, guards: Guards) {
 
     app.get(
       '/charity/statement',
-      { preHandler: [authenticate, requireRole('cashier', 'auditor')], schema: { querystring: charityStatementQuerySchema } },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')], schema: { querystring: charityStatementQuerySchema } },
       async (req) => charityStatement(serviceDeps.pool, req.query.year),
     );
 
     app.get(
       '/charity/expenses',
-      { preHandler: [authenticate, requireRole('cashier', 'auditor')] },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')] },
       async () => listFundExpenses(serviceDeps.pool),
     );
   };

@@ -19,7 +19,10 @@ export function requireAuth(request: FastifyRequest): AuthUser {
 }
 
 export function createGuards(deps: AuthDeps) {
-  /** preHandler: resolves the bearer token to a user and device, rejecting revoked ones. */
+  // Every guard runs as a `preValidation` hook, never `preHandler`: nobody has a body or query checked
+  // before they are known to be allowed (ASSUMPTIONS 152, request-limits.test.ts).
+
+  /** Resolves the bearer token to a user and device, rejecting revoked ones. */
   const authenticate = async (request: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     const header = request.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw unauthorized();

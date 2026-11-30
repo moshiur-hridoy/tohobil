@@ -26,7 +26,7 @@ export function objectionRoutes(deps: ObjectionDeps, guards: Guards) {
 
     app.post(
       '/objections',
-      { preHandler: [authenticate, requireWritable], schema: { body: objectionCreateSchema } },
+      { preValidation: [authenticate, requireWritable], schema: { body: objectionCreateSchema } },
       (req, reply) => {
         const user = requireAuth(req);
         return withIdempotency(deps, req, reply, user.id, JSON.stringify(req.body), async () => ({
@@ -38,14 +38,14 @@ export function objectionRoutes(deps: ObjectionDeps, guards: Guards) {
 
     app.get(
       '/objections',
-      { preHandler: authenticate, schema: { querystring: objectionsQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: objectionsQuerySchema } },
       (req) => listObjections(deps, req.query),
     );
 
     app.patch(
       '/objections/:id',
       {
-        preHandler: [authenticate, requireRole('auditor')],
+        preValidation: [authenticate, requireRole('auditor')],
         schema: { params: idParams, body: objectionResolveSchema },
       },
       (req) => resolveObjection(deps, requireAuth(req), req.params.id, req.body, { ip: req.ip }),

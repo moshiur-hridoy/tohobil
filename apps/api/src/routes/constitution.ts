@@ -26,13 +26,13 @@ export function constitutionRoutes(deps: ConstitutionRouteDeps, guards: Guards) 
 
     app.get(
       '/constitution/versions',
-      { preHandler: authenticate },
+      { preValidation: authenticate },
       async () => listConstitutionVersions(serviceDeps.pool),
     );
 
     app.get(
       '/constitution/versions/:id',
-      { preHandler: authenticate, schema: { params: z.object({ id: uuidSchema }) } },
+      { preValidation: authenticate, schema: { params: z.object({ id: uuidSchema }) } },
       async (req) => {
         const user = requireAuth(req);
         return getConstitutionVersion(serviceDeps.pool, req.params.id, user.member_id);
@@ -42,7 +42,7 @@ export function constitutionRoutes(deps: ConstitutionRouteDeps, guards: Guards) 
     app.get(
       '/constitution/versions/:id/search',
       {
-        preHandler: authenticate,
+        preValidation: authenticate,
         schema: { params: z.object({ id: uuidSchema }), querystring: constitutionSearchQuerySchema },
       },
       async (req) => searchClauses(serviceDeps.pool, req.params.id, req.query.q),
@@ -50,7 +50,7 @@ export function constitutionRoutes(deps: ConstitutionRouteDeps, guards: Guards) 
 
     app.post(
       '/constitution/versions/:id/ack',
-      { preHandler: [authenticate, requireWritable], schema: { params: z.object({ id: uuidSchema }) } },
+      { preValidation: [authenticate, requireWritable], schema: { params: z.object({ id: uuidSchema }) } },
       async (req) => {
         const user = requireAuth(req);
         return acknowledgeVersion(serviceDeps.pool, req.params.id, user.member_id);

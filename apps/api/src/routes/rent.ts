@@ -38,11 +38,11 @@ export function rentRoutes(deps: RentDeps, guards: Guards) {
     const cashier = [authenticate, requireRole('cashier')];
     const cashierStepUp = [authenticate, requireRole('cashier'), requireStepUp];
 
-    app.get('/rent/streams', { preHandler: authenticate }, async (req) =>
+    app.get('/rent/streams', { preValidation: authenticate }, async (req) =>
       listStreams(deps.pool, { limit: 100, cursor: (req.query as { cursor?: string }).cursor }),
     );
 
-    app.post('/rent/streams', { preHandler: cashier, schema: { body: rentStreamCreateSchema } }, async (req) => {
+    app.post('/rent/streams', { preValidation: cashier, schema: { body: rentStreamCreateSchema } }, async (req) => {
       const user = requireAuth(req);
       const id = await createStream(deps, actorFrom(user, req), req.body);
       const stream = await getStream(deps.pool, id);
@@ -50,7 +50,7 @@ export function rentRoutes(deps: RentDeps, guards: Guards) {
       return stream;
     });
 
-    app.patch('/rent/streams/:id', { preHandler: cashier, schema: { params: idParams, body: rentStreamUpdateSchema } }, async (req) => {
+    app.patch('/rent/streams/:id', { preValidation: cashier, schema: { params: idParams, body: rentStreamUpdateSchema } }, async (req) => {
       const user = requireAuth(req);
       await updateStream(deps, actorFrom(user, req), req.params.id, req.body);
       const stream = await getStream(deps.pool, req.params.id);
@@ -58,7 +58,7 @@ export function rentRoutes(deps: RentDeps, guards: Guards) {
       return stream;
     });
 
-    app.get('/rent/expected', { preHandler: authenticate, schema: { querystring: rentExpectedQuerySchema } }, async (req) => {
+    app.get('/rent/expected', { preValidation: authenticate, schema: { querystring: rentExpectedQuerySchema } }, async (req) => {
       const q = req.query;
       return listExpected(deps.pool, deps.clock, {
         period: q.period,
@@ -70,7 +70,7 @@ export function rentRoutes(deps: RentDeps, guards: Guards) {
 
     app.post(
       '/rent/expected/generate',
-      { preHandler: cashier, schema: { body: z.object({ period: periodSchema }) } },
+      { preValidation: cashier, schema: { body: z.object({ period: periodSchema }) } },
       async (req) => {
         const { created } = await generateExpectedRent(deps.pool, req.body.period);
         return { created };
@@ -79,7 +79,7 @@ export function rentRoutes(deps: RentDeps, guards: Guards) {
 
     app.post(
       '/rent/expected/:id/receive',
-      { preHandler: cashierStepUp, schema: { params: idParams, body: rentReceiptSchema } },
+      { preValidation: cashierStepUp, schema: { params: idParams, body: rentReceiptSchema } },
       async (req) => {
         const user = requireAuth(req);
         const { seq, received_paisa } = await receiveRent(deps, actorFrom(user, req), req.params.id, req.body);

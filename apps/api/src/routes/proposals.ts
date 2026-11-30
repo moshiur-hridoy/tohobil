@@ -68,26 +68,26 @@ export function proposalRoutes(deps: ProposalRouteDeps, guards: Guards) {
 
     app.get(
       '/proposals',
-      { preHandler: authenticate, schema: { querystring: proposalsQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: proposalsQuerySchema } },
       (req) => listProposals(serviceDeps, requireAuth(req), req.query),
     );
 
-    app.get('/proposals/policies', { preHandler: authenticate }, () => listProposalPolicies(deps.pool));
+    app.get('/proposals/policies', { preValidation: authenticate }, () => listProposalPolicies(deps.pool));
 
-    app.get('/proposals/:id', { preHandler: authenticate, schema: { params: z.object({ id: uuidSchema }) } }, (req) =>
+    app.get('/proposals/:id', { preValidation: authenticate, schema: { params: z.object({ id: uuidSchema }) } }, (req) =>
       getProposal(serviceDeps, requireAuth(req), req.params.id),
     );
 
     app.post(
       '/proposals',
-      { preHandler: [authenticate, requireWritable], schema: { body: proposalCreateSchema } },
+      { preValidation: [authenticate, requireWritable], schema: { body: proposalCreateSchema } },
       (req) => createProposal(serviceDeps, requireAuth(req), req.body, ctx(req)),
     );
 
     app.post(
       '/proposals/:id/open',
       {
-        preHandler: privileged,
+        preValidation: privileged,
         schema: { params: z.object({ id: uuidSchema }), body: proposalOpenSchema },
       },
       (req) => openProposal(serviceDeps, requireAuth(req), req.params.id, req.body, ctx(req)),
@@ -95,32 +95,32 @@ export function proposalRoutes(deps: ProposalRouteDeps, guards: Guards) {
 
     app.post(
       '/proposals/:id/close-early',
-      { preHandler: privileged, schema: { params: z.object({ id: uuidSchema }) } },
+      { preValidation: privileged, schema: { params: z.object({ id: uuidSchema }) } },
       (req) => closeEarlyProposal(serviceDeps, requireAuth(req), req.params.id, ctx(req)),
     );
 
     app.post(
       '/proposals/:id/remind',
-      { preHandler: privileged, schema: { params: z.object({ id: uuidSchema }) } },
+      { preValidation: privileged, schema: { params: z.object({ id: uuidSchema }) } },
       (req) => remindNonVoters({ ...serviceDeps, notifications }, requireAuth(req), req.params.id, ctx(req)),
     );
 
     app.post(
       '/proposals/:id/cancel',
-      { preHandler: privileged, schema: { params: z.object({ id: uuidSchema }), body: proposalCancelSchema } },
+      { preValidation: privileged, schema: { params: z.object({ id: uuidSchema }), body: proposalCancelSchema } },
       (req) => cancelProposal(serviceDeps, requireAuth(req), req.params.id, req.body, ctx(req)),
     );
 
     app.post(
       '/proposals/:id/reopen',
-      { preHandler: privileged, schema: { params: z.object({ id: uuidSchema }), body: proposalReopenSchema } },
+      { preValidation: privileged, schema: { params: z.object({ id: uuidSchema }), body: proposalReopenSchema } },
       (req) => reopenProposal(serviceDeps, requireAuth(req), req.params.id, req.body, ctx(req)),
     );
 
     app.post(
       '/proposals/:id/vote',
       {
-        preHandler: [authenticate, requireWritable],
+        preValidation: [authenticate, requireWritable],
         schema: { params: z.object({ id: uuidSchema }), body: voteSchema },
       },
       (req) => voteOnProposal(serviceDeps, requireAuth(req), req.params.id, req.body, ctx(req)),
@@ -129,7 +129,7 @@ export function proposalRoutes(deps: ProposalRouteDeps, guards: Guards) {
     app.post(
       '/proposals/:id/execute',
       {
-        preHandler: [authenticate, requireRole('cashier', 'auditor'), requireStepUp],
+        preValidation: [authenticate, requireRole('cashier', 'auditor'), requireStepUp],
         schema: { params: z.object({ id: uuidSchema }), body: proposalExecuteSchema },
       },
       (req) => executeProposal(serviceDeps, requireAuth(req), req.params.id, req.body, ctx(req)),

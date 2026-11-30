@@ -30,7 +30,7 @@ export function fileRoutes(deps: FileDeps & { uploadsPerMinute: number }, guards
     app.post(
       '/files',
       {
-        preHandler: [authenticate, requireWritable],
+        preValidation: [authenticate, requireWritable],
         config: { rateLimit: { max: deps.uploadsPerMinute, timeWindow: '1 minute' } },
       },
       async (req, reply) => {
@@ -67,7 +67,7 @@ export function fileRoutes(deps: FileDeps & { uploadsPerMinute: number }, guards
     app.get(
       '/files/:id',
       {
-        preHandler: authenticate,
+        preValidation: authenticate,
         schema: { params: idParams, querystring: fileViewQuerySchema },
       },
       async (req, reply) => {

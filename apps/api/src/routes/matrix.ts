@@ -10,7 +10,7 @@ export function matrixRoutes(deps: MatrixDeps, guards: Guards) {
     const app = instance.withTypeProvider<ZodTypeProvider>();
     app.get(
       '/matrix',
-      { preHandler: guards.authenticate, schema: { querystring: matrixQuerySchema } },
+      { preValidation: guards.authenticate, schema: { querystring: matrixQuerySchema } },
       (req) => getMatrix(deps, req.query),
     );
   };

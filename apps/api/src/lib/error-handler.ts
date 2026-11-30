@@ -57,6 +57,9 @@ function clientErrorCode(status: number): string {
   }
 }
 
+/** A form has a handful of fields; a longer list of faults only makes a bigger reply. */
+const MAX_LISTED_ERRORS = 50;
+
 /**
  * RFC 7807 problem+json error handler.
  *  - AppError: its own status and stable code.
@@ -76,7 +79,7 @@ export function errorHandler(
     problem = buildProblem(request, error.status, error.code, error.message, error.extra);
   } else if (hasZodFastifySchemaValidationErrors(error)) {
     problem = buildProblem(request, 400, 'validation.error', 'Request validation failed', {
-      errors: error.validation.map((v) => ({
+      errors: error.validation.slice(0, MAX_LISTED_ERRORS).map((v) => ({
         path: v.instancePath.replace(/^\//, '').replace(/\//g, '.') || '(root)',
         message: v.message ?? 'invalid',
       })),

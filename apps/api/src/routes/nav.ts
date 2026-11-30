@@ -8,7 +8,7 @@ export function navRoutes(deps: NavDeps, guards: Guards) {
     const app = instance.withTypeProvider<ZodTypeProvider>();
     const { authenticate } = guards;
 
-    app.get('/nav', { preHandler: authenticate }, async () => {
+    app.get('/nav', { preValidation: authenticate }, async () => {
       const nav = await computeNav(deps);
       return {
         net_assets_paisa: nav.net_assets_paisa.toString(),

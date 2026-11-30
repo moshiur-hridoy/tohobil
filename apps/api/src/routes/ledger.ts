@@ -21,21 +21,21 @@ export function ledgerRoutes(deps: { pool: pg.Pool }, guards: Guards) {
 
     app.get(
       '/ledger',
-      { preHandler: authenticate, schema: { querystring: ledgerQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: ledgerQuerySchema } },
       (req) => listLedger(deps.pool, req.query, requireAuth(req)),
     );
 
     // Remarks written afterwards on an entry (ASSUMPTIONS 128). They never change the entry itself.
     app.get(
       '/ledger/:seq/remarks',
-      { preHandler: authenticate, schema: { params: ledgerSeqParamsSchema } },
+      { preValidation: authenticate, schema: { params: ledgerSeqParamsSchema } },
       (req) => listEntryRemarks(deps.pool, requireAuth(req), req.params.seq),
     );
 
     app.post(
       '/ledger/:seq/remarks',
       {
-        preHandler: [authenticate, requireWritable, requireRole('cashier', 'auditor')],
+        preValidation: [authenticate, requireWritable, requireRole('cashier', 'auditor')],
         schema: { params: ledgerSeqParamsSchema, body: entryRemarkCreateSchema },
       },
       async (req, reply) => {
@@ -47,14 +47,14 @@ export function ledgerRoutes(deps: { pool: pg.Pool }, guards: Guards) {
     // Walks every row, so keep it from being hammered.
     app.get(
       '/ledger/verify',
-      { preHandler: authenticate, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } },
+      { preValidation: authenticate, config: { rateLimit: { max: 6, timeWindow: '1 minute' } } },
       () => verifyLedger(deps.pool),
     );
 
     app.get(
       '/audit-log',
       {
-        preHandler: [authenticate, requireRole('cashier', 'auditor')],
+        preValidation: [authenticate, requireRole('cashier', 'auditor')],
         schema: { querystring: auditLogQuerySchema },
       },
       (req) => listAuditLog(deps.pool, req.query),

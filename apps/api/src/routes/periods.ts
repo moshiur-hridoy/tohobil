@@ -34,43 +34,43 @@ export function periodRoutes(deps: PeriodDeps & Pick<ArchiveDeps, 'archivesDir' 
     const auditorStepUp = [authenticate, requireRole('auditor'), requireStepUp];
     const staff = [authenticate, requireRole('cashier', 'auditor')];
 
-    app.get('/periods', { preHandler: authenticate, schema: { querystring: z.object({ year: yearSchema.optional() }) } }, (req) =>
+    app.get('/periods', { preValidation: authenticate, schema: { querystring: z.object({ year: yearSchema.optional() }) } }, (req) =>
       listPeriods(deps.pool, req.query.year),
     );
 
-    app.get('/reconciliations', { preHandler: staff, schema: { querystring: z.object({ period: periodSchema }) } }, (req) =>
+    app.get('/reconciliations', { preValidation: staff, schema: { querystring: z.object({ period: periodSchema }) } }, (req) =>
       listReconciliations(deps.pool, req.query.period),
     );
 
-    app.post('/reconciliations', { preHandler: cashierStepUp, schema: { body: reconciliationSubmitSchema } }, (req) =>
+    app.post('/reconciliations', { preValidation: cashierStepUp, schema: { body: reconciliationSubmitSchema } }, (req) =>
       submitReconciliation(deps, actorOf(req), req.body),
     );
 
-    app.post('/reconciliations/:period/approve', { preHandler: auditorStepUp, schema: { params: periodParams } }, async (req, reply) => {
+    app.post('/reconciliations/:period/approve', { preValidation: auditorStepUp, schema: { params: periodParams } }, async (req, reply) => {
       await approveReconciliation(deps, actorOf(req), req.params.period);
       return reply.status(204).send();
     });
 
-    app.post('/periods/:period/lock', { preHandler: auditorStepUp, schema: { params: periodParams } }, async (req, reply) => {
+    app.post('/periods/:period/lock', { preValidation: auditorStepUp, schema: { params: periodParams } }, async (req, reply) => {
       await lockPeriod(deps, actorOf(req), req.params.period);
       return reply.status(204).send();
     });
 
     // `:period` here carries a year; the route tree shares one parameter name per position.
-    app.get('/periods/:period/audit', { preHandler: authenticate, schema: { params: yearParams } }, (req) =>
+    app.get('/periods/:period/audit', { preValidation: authenticate, schema: { params: yearParams } }, (req) =>
       annualAuditStatus(deps.pool, req.params.period),
     );
 
-    app.post('/periods/:period/audit-request', { preHandler: cashierStepUp, schema: { params: yearParams } }, (req) =>
+    app.post('/periods/:period/audit-request', { preValidation: cashierStepUp, schema: { params: yearParams } }, (req) =>
       requestAnnualAudit(deps, actorOf(req), req.params.period),
     );
 
-    app.post('/periods/:period/audit-signoff', { preHandler: auditorStepUp, schema: { params: yearParams } }, async (req, reply) => {
+    app.post('/periods/:period/audit-signoff', { preValidation: auditorStepUp, schema: { params: yearParams } }, async (req, reply) => {
       await signOffAnnualAudit(deps, actorOf(req), req.params.period);
       return reply.status(204).send();
     });
 
-    app.post('/periods/:period/archive', { preHandler: cashierStepUp, schema: { params: yearParams } }, (req) =>
+    app.post('/periods/:period/archive', { preValidation: cashierStepUp, schema: { params: yearParams } }, (req) =>
       createAnnualArchive(deps, actorOf(req), req.params.period),
     );
   };

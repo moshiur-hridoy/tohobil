@@ -54,14 +54,14 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
     });
 
     // The key a browser needs to subscribe for push (it is public by design).
-    app.get('/push/public-key', { preHandler: authenticate }, async () => ({
+    app.get('/push/public-key', { preValidation: authenticate }, async () => ({
       key: deps.vapidPublicKey ?? null,
     }));
 
     // Register or update an FCM token, a browser push subscription, or the push preference of this device.
     app.post(
       '/devices',
-      { preHandler: authenticate, schema: { body: deviceRegisterSchema } },
+      { preValidation: authenticate, schema: { body: deviceRegisterSchema } },
       async (req, reply) => {
         const user = requireAuth(req);
         const body = req.body as DeviceRegister;
@@ -78,7 +78,7 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
       },
     );
 
-    app.delete('/devices/:id', { preHandler: authenticate }, async (req, reply) => {
+    app.delete('/devices/:id', { preValidation: authenticate }, async (req, reply) => {
       const user = requireAuth(req);
       const { id } = req.params as { id: string };
       const res = await deps.pool.query(
@@ -93,7 +93,7 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
     // In-app inbox.
     app.get(
       '/notifications',
-      { preHandler: authenticate, schema: { querystring: notificationsQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: notificationsQuerySchema } },
       async (req) => {
         const user = requireAuth(req);
         const q = req.query;
@@ -107,12 +107,12 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
       },
     );
 
-    app.post('/notifications/open-all', { preHandler: authenticate }, async (req) => {
+    app.post('/notifications/open-all', { preValidation: authenticate }, async (req) => {
       const user = requireAuth(req);
       return { opened: await openAllNotifications(inboxDeps, user.member_id) };
     });
 
-    app.post('/notifications/:id/open', { preHandler: authenticate }, async (req, reply) => {
+    app.post('/notifications/:id/open', { preValidation: authenticate }, async (req, reply) => {
       const user = requireAuth(req);
       const { id } = req.params as { id: string };
       const ok = await openNotification(inboxDeps, user.member_id, id);
@@ -123,7 +123,7 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
     // Admin notification views (cashier + auditor).
     app.get(
       '/notifications/admin',
-      { preHandler: [authenticate, requireRole('cashier', 'auditor')], schema: { querystring: adminNotificationsQuerySchema } },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')], schema: { querystring: adminNotificationsQuerySchema } },
       async (req) => {
         const q = req.query;
         return listAdminNotifications(adminDeps, {
@@ -138,14 +138,14 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
 
     app.get(
       '/notifications/admin/unreachable',
-      { preHandler: [authenticate, requireRole('cashier', 'auditor')] },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')] },
       async () => listUnreachableByPush(adminDeps),
     );
 
     // The cashier's own notice to all members or the ones picked (ASSUMPTIONS 123).
     app.post(
       '/notifications/notice',
-      { preHandler: [authenticate, requireRole('cashier'), requireWritable], schema: { body: customNoticeSchema } },
+      { preValidation: [authenticate, requireRole('cashier'), requireWritable], schema: { body: customNoticeSchema } },
       async (req) => {
         const user = requireAuth(req);
         const notificationDeps: NotificationDeps = {
@@ -162,7 +162,7 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
     // Manual nudge: rate limited to one per member per template per 6 hours.
     app.post(
       '/notifications/nudge',
-      { preHandler: [authenticate, requireRole('cashier'), requireWritable], schema: { body: nudgeSchema } },
+      { preValidation: [authenticate, requireRole('cashier'), requireWritable], schema: { body: nudgeSchema } },
       async (req, reply) => {
         const user = requireAuth(req);
         const body = req.body;

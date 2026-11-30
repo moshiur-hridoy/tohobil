@@ -57,22 +57,22 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
       refresh(deps, req.body),
     );
 
-    app.post('/auth/logout', { preHandler: authenticate }, async (req, reply) => {
+    app.post('/auth/logout', { preValidation: authenticate }, async (req, reply) => {
       await logout(deps, requireAuth(req), { ip: req.ip });
       return reply.status(204).send();
     });
 
-    app.post('/auth/totp/enroll', { preHandler: authenticate, config: strictLimit }, (req) =>
+    app.post('/auth/totp/enroll', { preValidation: authenticate, config: strictLimit }, (req) =>
       totpEnroll(deps, requireAuth(req), { ip: req.ip }),
     );
 
     app.post(
       '/auth/totp/verify',
-      { preHandler: authenticate, config: strictLimit, schema: { body: totpVerifySchema } },
+      { preValidation: authenticate, config: strictLimit, schema: { body: totpVerifySchema } },
       (req) => totpVerify(deps, requireAuth(req), req.body.code, { ip: req.ip }),
     );
 
-    app.get('/me', { preHandler: authenticate }, async (req) => {
+    app.get('/me', { preValidation: authenticate }, async (req) => {
       const u = requireAuth(req);
       const m = await deps.pool.query(`SELECT notify_prefs FROM members WHERE id=$1`, [u.member_id]);
       const stepUpUntil = u.step_up_at ? new Date(u.step_up_at.getTime() + STEP_UP_TTL_MS) : null;
@@ -93,7 +93,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
     });
 
     // Device and security views are sensitive reads (spec 19.4), so each one leaves an audit row.
-    app.get('/me/devices', { preHandler: authenticate }, async (req) => {
+    app.get('/me/devices', { preValidation: authenticate }, async (req) => {
       const u = requireAuth(req);
       await audit(deps.pool, {
         actor: u.id,
@@ -108,14 +108,14 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
 
     app.delete(
       '/me/devices/:id',
-      { preHandler: authenticate, schema: { params: idParams } },
+      { preValidation: authenticate, schema: { params: idParams } },
       async (req, reply) => {
         await revokeOwnDevice(deps, requireAuth(req), req.params.id, { ip: req.ip });
         return reply.status(204).send();
       },
     );
 
-    app.get('/device-events', { preHandler: authenticate }, async (req) => {
+    app.get('/device-events', { preValidation: authenticate }, async (req) => {
       const u = requireAuth(req);
       await audit(deps.pool, {
         actor: u.id,
@@ -130,7 +130,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
     app.post(
       '/members/:id/activation-code',
       {
-        preHandler: [authenticate, requireRole('cashier'), requireStepUp],
+        preValidation: [authenticate, requireRole('cashier'), requireStepUp],
         schema: { params: idParams, body: z.object({ mode: activationModeSchema }).default({}) },
       },
       (req) =>
@@ -143,7 +143,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
     app.post(
       '/members/:id/pin',
       {
-        preHandler: [authenticate, requireRole('cashier'), requireStepUp],
+        preValidation: [authenticate, requireRole('cashier'), requireStepUp],
         schema: { params: idParams },
       },
       (req) =>
@@ -152,7 +152,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
 
     app.post(
       '/auth/pin/change',
-      { preHandler: authenticate, config: strictLimit, schema: { body: pinChangeSchema } },
+      { preValidation: authenticate, config: strictLimit, schema: { body: pinChangeSchema } },
       async (req, reply) => {
         await changePin(deps, requireAuth(req), req.body, { ip: req.ip });
         return reply.status(204).send();
@@ -161,7 +161,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
 
     app.post(
       '/members/:id/unlock',
-      { preHandler: [authenticate, requireRole('cashier')], schema: { params: idParams } },
+      { preValidation: [authenticate, requireRole('cashier')], schema: { params: idParams } },
       async (req, reply) => {
         await unlockUser(deps, requireAuth(req), req.params.id, { ip: req.ip });
         return reply.status(204).send();

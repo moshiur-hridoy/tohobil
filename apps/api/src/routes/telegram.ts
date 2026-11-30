@@ -16,30 +16,30 @@ export function telegramRoutes(telegram: TelegramService, guards: Guards) {
     const cashier = [authenticate, requireRole('cashier')];
     const cashierStepUp = [authenticate, requireRole('cashier'), requireStepUp];
 
-    app.get('/telegram', { preHandler: cashier }, () => telegram.status());
+    app.get('/telegram', { preValidation: cashier }, () => telegram.status());
 
     app.post(
       '/telegram/token',
-      { preHandler: cashierStepUp, schema: { body: telegramConnectSchema } },
+      { preValidation: cashierStepUp, schema: { body: telegramConnectSchema } },
       (req) => telegram.connect(requireAuth(req), req.body.token, { ip: req.ip }),
     );
 
-    app.post('/telegram/link-code', { preHandler: cashierStepUp }, (req) =>
+    app.post('/telegram/link-code', { preValidation: cashierStepUp }, (req) =>
       telegram.createLinkCode(requireAuth(req), { ip: req.ip }),
     );
 
     app.patch(
       '/telegram',
-      { preHandler: cashierStepUp, schema: { body: telegramEnableSchema } },
+      { preValidation: cashierStepUp, schema: { body: telegramEnableSchema } },
       (req) => telegram.setEnabled(requireAuth(req), req.body.enabled, { ip: req.ip }),
     );
 
-    app.post('/telegram/test', { preHandler: cashier }, async (_req, reply) => {
+    app.post('/telegram/test', { preValidation: cashier }, async (_req, reply) => {
       await telegram.sendTest();
       return reply.status(204).send();
     });
 
-    app.delete('/telegram', { preHandler: cashierStepUp }, async (req, reply) => {
+    app.delete('/telegram', { preValidation: cashierStepUp }, async (req, reply) => {
       await telegram.disconnect(requireAuth(req), { ip: req.ip });
       return reply.status(204).send();
     });

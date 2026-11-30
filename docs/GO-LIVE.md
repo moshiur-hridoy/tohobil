@@ -5,7 +5,7 @@ Go through this before real members use the app with real money. Everything unde
 ## Built and checked
 
 - [x] Security checklist (Doc.md 11) reviewed against the code: strict CSP and headers, CORS limited to the app, argon2id PINs, hashed tokens and codes, encrypted authenticator secrets, parameterised SQL only, uploads sniffed and served only through the signed-in route, install scripts limited to an allowlist, rate limits (auth routes 10 per minute per IP, other routes 120 per minute per signed-in user), audit log of every write and every statement, export and archive download. Details in `docs/PHASE-6.md`.
-- [x] Dependency audit: `pnpm audit --audit-level=high` is clean (two moderate advisories in build-time libraries are documented there).
+- [ ] Dependency audit: `pnpm audit --audit-level=high` reports one high advisory in `zod` (2026-11-30). The way into it is closed (ASSUMPTIONS 152); the upgrade itself is still to be done.
 - [x] Performance: with 100,000 ledger rows every main screen answers in under 40 ms at the 95th percentile (budget 300 ms); verifying the whole ledger takes about half a second (`pnpm perf`).
 - [x] Accessibility: colour contrast meets WCAG AA in light and dark mode (automatic test over the theme), every member screen passes the axe checker in both modes, and text at 200% size fits a phone (`pnpm e2e`).
 - [x] Bengali copy: `docs/BENGALI-REVIEW.md` lists every string next to its English meaning.

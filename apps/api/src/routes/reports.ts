@@ -42,7 +42,7 @@ export function reportRoutes(deps: ReportDeps, guards: Guards) {
     const { authenticate } = guards;
     const limit = { rateLimit: { max: 30, timeWindow: '1 minute' } };
 
-    app.get('/reports/statement', { preHandler: authenticate, config: limit, schema: { querystring: reportStatementQuerySchema } }, async (req, reply) => {
+    app.get('/reports/statement', { preValidation: authenticate, config: limit, schema: { querystring: reportStatementQuerySchema } }, async (req, reply) => {
       const memberId = memberFor(req, req.query.member_id);
       const pdf = await memberStatementPdf(deps.pool, deps.clock, memberId, req.query.period);
       await audit(deps.pool, { actor: requireAuth(req).id, action: 'report.statement', entityType: 'member', entityId: memberId, after: { period: req.query.period }, ip: req.ip, deviceId: requireAuth(req).device_id });
@@ -50,7 +50,7 @@ export function reportRoutes(deps: ReportDeps, guards: Guards) {
     });
 
     /** The calendar years in which the member has any dues, confirmed payment, fine or capital movement. */
-    app.get('/reports/statement-years', { preHandler: authenticate, config: limit }, async (req) => {
+    app.get('/reports/statement-years', { preValidation: authenticate, config: limit }, async (req) => {
       const memberId = memberFor(req);
       const res = await deps.pool.query(
         `SELECT DISTINCT y::text AS year FROM (
@@ -66,21 +66,21 @@ export function reportRoutes(deps: ReportDeps, guards: Guards) {
       return { years: (res.rows as Array<{ year: string }>).map((r) => r.year) };
     });
 
-    app.get('/reports/zakat-statement', { preHandler: authenticate, config: limit, schema: { querystring: reportZakatQuerySchema } }, async (req, reply) => {
+    app.get('/reports/zakat-statement', { preValidation: authenticate, config: limit, schema: { querystring: reportZakatQuerySchema } }, async (req, reply) => {
       const memberId = memberFor(req, req.query.member_id);
       const pdf = await zakatStatementPdf(deps.pool, deps.clock, memberId, req.query.as_of);
       await audit(deps.pool, { actor: requireAuth(req).id, action: 'report.zakat', entityType: 'member', entityId: memberId, after: { as_of: req.query.as_of ?? null }, ip: req.ip, deviceId: requireAuth(req).device_id });
       return send(reply, 'application/pdf', 'zakat-statement.pdf', pdf);
     });
 
-    app.get('/reports/export.csv', { preHandler: authenticate, config: limit, schema: { querystring: reportExportQuerySchema } }, async (req, reply) => {
+    app.get('/reports/export.csv', { preValidation: authenticate, config: limit, schema: { querystring: reportExportQuerySchema } }, async (req, reply) => {
       const { entity, from, to } = req.query;
       const { csv, rows } = await buildCsv(deps.pool, entity, { from, to });
       await audit(deps.pool, { actor: requireAuth(req).id, action: 'report.export', entityType: 'export', entityId: entity, after: { rows, from: from ?? null, to: to ?? null }, ip: req.ip, deviceId: requireAuth(req).device_id });
       return send(reply, 'text/csv; charset=utf-8', `${entity}.csv`, csv);
     });
 
-    app.get('/reports/annual', { preHandler: authenticate, config: limit, schema: { querystring: z.object({ year: yearSchema }) } }, async (req, reply) => {
+    app.get('/reports/annual', { preValidation: authenticate, config: limit, schema: { querystring: z.object({ year: yearSchema }) } }, async (req, reply) => {
       const { year } = req.query;
       if (!(await archiveExists(deps, year))) throw notFound('archive.not_found', `No archive has been created for ${year}`);
       await audit(deps.pool, { actor: requireAuth(req).id, action: 'report.annual', entityType: 'year', entityId: year, ip: req.ip, deviceId: requireAuth(req).device_id });

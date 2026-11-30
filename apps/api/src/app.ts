@@ -64,6 +64,12 @@ import type { SmsProvider } from './notifications/providers/sms';
   telegramApi?: TelegramApi;
 }
 
+/**
+ * The largest request body (uploads have their own limit, `FILE_MAX_BYTES`). It bounds what checking one
+ * request can cost; the longest real form is far below this (ASSUMPTIONS 152).
+ */
+export const JSON_BODY_LIMIT_BYTES = 128 * 1024;
+
 /** Files that must never be served from cache, or users keep running a stale app (spec 8, PWA). */
 const NO_CACHE_FILES = new Set([
   'index.html',
@@ -122,6 +128,7 @@ export async function buildApp({
     // Only the tunnel network may set X-Forwarded-*; otherwise request.ip would be the proxy for
     // everyone, breaking rate limits and the audit log's ip column.
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    bodyLimit: JSON_BODY_LIMIT_BYTES,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -231,7 +238,7 @@ export async function buildApp({
     const deps = { pool: db as pg.Pool, env, clock };
     const guards = createGuards(deps);
     // For signed-in users only: it describes the API surface, which is not for the open internet.
-    app.get('/api/v1/openapi.json', { preHandler: guards.authenticate, schema: { hide: true } }, () => app.swagger());
+    app.get('/api/v1/openapi.json', { preValidation: guards.authenticate, schema: { hide: true } }, () => app.swagger());
     await app.register(authRoutes(deps, guards), { prefix: '/api/v1' });
     await app.register(
       memberRoutes(

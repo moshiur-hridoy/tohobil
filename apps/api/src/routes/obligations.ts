@@ -28,35 +28,35 @@ export function obligationRoutes(deps: ObligationDeps, guards: Guards) {
       return { userId: user.id, ip: req.ip, deviceId: user.device_id };
     };
 
-    app.get('/levy', { preHandler: authenticate }, () => levySummary(deps.pool, deps.clock.todayDhaka()));
+    app.get('/levy', { preValidation: authenticate }, () => levySummary(deps.pool, deps.clock.todayDhaka()));
 
     app.post(
       '/levy/expenses',
-      { preHandler: cashierStepUp, schema: { body: levyExpenseSchema } },
+      { preValidation: cashierStepUp, schema: { body: levyExpenseSchema } },
       (req) => recordLevyExpense(deps, actor(req), req.body),
     );
 
     app.get(
       '/levy/movable-costs',
-      { preHandler: [authenticate, requireRole('cashier', 'auditor')] },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')] },
       () => listMovableCosts(deps.pool),
     );
 
-    app.post('/levy/move-old-costs', { preHandler: cashierStepUp }, (req) => moveCostsToLevy(deps, actor(req)));
+    app.post('/levy/move-old-costs', { preValidation: cashierStepUp }, (req) => moveCostsToLevy(deps, actor(req)));
 
     app.post(
       '/levy/remittances',
-      { preHandler: cashierStepUp, schema: { body: levyRemitSchema } },
+      { preValidation: cashierStepUp, schema: { body: levyRemitSchema } },
       (req) => remitLevy(deps, actor(req), req.body),
     );
 
-    app.get('/special-contributions', { preHandler: authenticate }, () => specialSummary(deps.pool));
+    app.get('/special-contributions', { preValidation: authenticate }, () => specialSummary(deps.pool));
 
-    app.get('/financing', { preHandler: authenticate }, () => listFinancing(deps.pool));
+    app.get('/financing', { preValidation: authenticate }, () => listFinancing(deps.pool));
 
     app.post(
       '/financing/instalments/:id/pay',
-      { preHandler: cashierStepUp, schema: { params: idParams, body: financingPaySchema } },
+      { preValidation: cashierStepUp, schema: { params: idParams, body: financingPaySchema } },
       (req) => payFinancingInstalment(deps, actor(req), req.params.id, req.body),
     );
   };

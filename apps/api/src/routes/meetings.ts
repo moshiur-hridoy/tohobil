@@ -47,24 +47,24 @@ export function meetingRoutes(deps: MeetingRouteDeps, guards: Guards) {
     const { authenticate, requireRole } = guards;
     const cashier = [authenticate, requireRole('cashier')];
 
-    app.get('/meetings', { preHandler: authenticate }, async () => ({ items: await listMeetings(deps.pool) }));
+    app.get('/meetings', { preValidation: authenticate }, async () => ({ items: await listMeetings(deps.pool) }));
 
-    app.get('/meetings/next', { preHandler: authenticate }, async () => ({
+    app.get('/meetings/next', { preValidation: authenticate }, async () => ({
       meeting: await nextMeeting(deps.pool, deps.clock.now()),
     }));
 
-    app.get('/meetings/:id', { preHandler: authenticate, schema: { params: idParams } }, async (req) =>
+    app.get('/meetings/:id', { preValidation: authenticate, schema: { params: idParams } }, async (req) =>
       getMeeting(deps.pool, req.params.id),
     );
 
-    app.post('/meetings', { preHandler: cashier, schema: { body: meetingScheduleSchema } }, async (req) => {
+    app.post('/meetings', { preValidation: cashier, schema: { body: meetingScheduleSchema } }, async (req) => {
       const id = await createMeeting(deps, actorFrom(requireAuth(req), req), req.body);
       return getMeeting(deps.pool, id);
     });
 
     app.patch(
       '/meetings/:id',
-      { preHandler: cashier, schema: { params: idParams, body: meetingScheduleSchema } },
+      { preValidation: cashier, schema: { params: idParams, body: meetingScheduleSchema } },
       async (req) => {
         await scheduleMeeting(deps, actorFrom(requireAuth(req), req), req.params.id, req.body);
         return getMeeting(deps.pool, req.params.id);
@@ -73,7 +73,7 @@ export function meetingRoutes(deps: MeetingRouteDeps, guards: Guards) {
 
     app.post(
       '/meetings/:id/cancel',
-      { preHandler: cashier, schema: { params: idParams, body: meetingCancelSchema } },
+      { preValidation: cashier, schema: { params: idParams, body: meetingCancelSchema } },
       async (req) => {
         await cancelMeeting(deps, actorFrom(requireAuth(req), req), req.params.id, req.body.reason);
         return getMeeting(deps.pool, req.params.id);
@@ -82,7 +82,7 @@ export function meetingRoutes(deps: MeetingRouteDeps, guards: Guards) {
 
     app.post(
       '/meetings/:id/attendance',
-      { preHandler: cashier, schema: { params: idParams, body: meetingAttendanceSchema } },
+      { preValidation: cashier, schema: { params: idParams, body: meetingAttendanceSchema } },
       async (req) => {
         await recordAttendance({ ...deps, notifications }, actorFrom(requireAuth(req), req), req.params.id, req.body);
         return getMeeting(deps.pool, req.params.id);

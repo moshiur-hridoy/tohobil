@@ -24,7 +24,7 @@ export function referenceRoutes(deps: ReferenceDeps, guards: Guards) {
 
     app.get(
       '/rules',
-      { preHandler: authenticate, schema: { querystring: rulesQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: rulesQuerySchema } },
       async (req) => {
         const { key, as_of, history } = req.query;
         if (history) return { as_of: null, items: await listRuleHistory(deps.pool, key) };
@@ -35,7 +35,7 @@ export function referenceRoutes(deps: ReferenceDeps, guards: Guards) {
 
     // How to pay the fund (spec 8, /pay). Read-only here; the cashier edits it with the settings
     // routes. Only the known keys are returned, and `methods` falls back to the default three.
-    app.get('/settings/payment-instructions', { preHandler: authenticate }, async () => {
+    app.get('/settings/payment-instructions', { preValidation: authenticate }, async () => {
       const res = await deps.pool.query(`SELECT value FROM settings WHERE key = 'payment_instructions'`);
       const value = (res.rows[0] as { value: Record<string, unknown> } | undefined)?.value ?? {};
       const text = (k: string): string => (typeof value[k] === 'string' ? (value[k] as string) : '');
@@ -51,19 +51,19 @@ export function referenceRoutes(deps: ReferenceDeps, guards: Guards) {
       };
     });
 
-    app.get('/accounts/balances', { preHandler: authenticate }, () =>
+    app.get('/accounts/balances', { preValidation: authenticate }, () =>
       listAccountBalances(deps.pool),
     );
 
     app.get(
       '/dues',
-      { preHandler: authenticate, schema: { querystring: duesQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: duesQuerySchema } },
       (req) => listDues(deps.pool, req.query),
     );
 
     app.get(
       '/fines',
-      { preHandler: authenticate, schema: { querystring: finesQuerySchema } },
+      { preValidation: authenticate, schema: { querystring: finesQuerySchema } },
       (req) => listFines(deps.pool, req.query),
     );
 
@@ -71,7 +71,7 @@ export function referenceRoutes(deps: ReferenceDeps, guards: Guards) {
     app.get(
       '/fines/cancellations',
       {
-        preHandler: [authenticate, requireRole('cashier', 'auditor')],
+        preValidation: [authenticate, requireRole('cashier', 'auditor')],
         schema: { querystring: fineCancellationsQuerySchema },
       },
       (req) => listFineCancellations(deps.pool, req.query),
@@ -81,7 +81,7 @@ export function referenceRoutes(deps: ReferenceDeps, guards: Guards) {
      * Simulated owner-decision conflicts (spec 18.12). The list is currently static and empty,
      * which keeps the client banner hidden. Persisting unresolved conflicts is a future phase.
      */
-    app.get('/owner-conflicts', { preHandler: authenticate }, async () => ({
+    app.get('/owner-conflicts', { preValidation: authenticate }, async () => ({
       items: [] as Array<{ id: string; title: string; description: string | null; status: 'open' | 'resolved'; raised_at: string }>,
     }));
   };

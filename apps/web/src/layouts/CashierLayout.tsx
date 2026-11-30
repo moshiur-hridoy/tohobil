@@ -1,5 +1,5 @@
 import { usesPinStepUp } from '@barakah/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
@@ -9,6 +9,7 @@ import { localDigits } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
 import { PushPrompt } from '../components/PushPrompt';
+import { PullToRefresh } from '../components/PullToRefresh';
 import { OwnerConflictBanner } from '../components/OwnerConflictBanner';
 import { Wordmark } from '../components/Logo';
 import { PrivacyToggle } from '../components/PrivacyToggle';
@@ -150,6 +151,7 @@ function labelForRoute(to: AdminRoute): string {
 
 export function CashierLayout() {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const [hidden] = useHiddenNav();
   // Votes still running, shown as a count beside "Proposals" so nobody has to open the page to find out.
   const open = useQuery({
@@ -236,9 +238,11 @@ export function CashierLayout() {
       <main className="min-w-0 flex-1">
         <OwnerConflictBanner />
         <PushPrompt />
-        <div className="p-4 lg:p-6">
-          <Outlet />
-        </div>
+        <PullToRefresh onRefresh={() => qc.invalidateQueries()}>
+          <div className="p-4 lg:p-6">
+            <Outlet />
+          </div>
+        </PullToRefresh>
       </main>
     </div>
   );

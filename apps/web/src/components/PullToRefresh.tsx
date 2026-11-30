@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const THRESHOLD = 70; // how far (px) the page must be pulled before letting go refreshes
@@ -7,6 +8,32 @@ const HOLD = 52; // height of the spinner row while refreshing
 const SIZE = 28;
 const R = 11;
 const CIRC = 2 * Math.PI * R;
+const COOLDOWN_MS = 5000; // a second pull this soon only shows the circle: the data is seconds old
+
+/**
+ * What a pull refreshes: the data on screen, not the pictures. Files (`['file', ...]`: member photos,
+ * receipts) never change once stored, each one is a request of its own and a viewed receipt is audited,
+ * so refetching them on every pull spent the member's request allowance (120 a minute) in a few pulls
+ * and every page then answered "too many attempts". Pulls closer together than the cooldown do nothing.
+ */
+export function useRefreshData(): () => Promise<unknown> {
+  const qc = useQueryClient();
+  const last = useRef(0);
+  return useCallback(() => {
+    const now = Date.now();
+    if (now - last.current < COOLDOWN_MS) return new Promise((resolve) => setTimeout(resolve, 500));
+    last.current = now;
+    return qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'file' && q.queryKey[0] !== 'ledger-verify' });
+  }, [qc]);
+}
+
+/** True when the touch began inside a box that scrolls on its own and is not at its top: that pull is a scroll. */
+function insideScrolledBox(target: EventTarget | null, root: HTMLElement): boolean {
+  for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {
+    if (el.scrollTop > 0) return true;
+  }
+  return false;
+}
 
 /**
  * Pull-to-refresh for mobile lists (spec 8), the Twitter/Facebook way: pull down from the top and a
@@ -38,7 +65,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
     };
     const onStart = (e: TouchEvent) => {
       const touch = e.touches[0];
-      startY = window.scrollY <= 0 && !busyRef.current && touch ? touch.clientY : null;
+      startY = window.scrollY <= 0 && !busyRef.current && touch && !insideScrolledBox(e.target, el) ? touch.clientY : null;
       startX = touch?.clientX ?? 0;
       pulling = false;
     };

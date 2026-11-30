@@ -1,14 +1,14 @@
 import { Fragment } from 'react';
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
 import type { ProposalSummary } from '../lib/types';
 import { Avatar, useMyPhoto } from '../components/MemberPhoto';
 import { PushPrompt } from '../components/PushPrompt';
-import { PullToRefresh } from '../components/PullToRefresh';
+import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 
 const TABS = [
   {
@@ -35,7 +35,7 @@ const TABS = [
 
 export function MemberLayout() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
+  const refreshData = useRefreshData();
   const { me } = useAuth();
   useSyncPush(!!me);
   // Same query as the Votes page and Home, so it shares their cache; the tab shows how many votes are open.
@@ -96,7 +96,7 @@ export function MemberLayout() {
 
       <main className="min-w-0 flex-1 pb-28">
         <PushPrompt />
-        <PullToRefresh onRefresh={() => qc.invalidateQueries()}>
+        <PullToRefresh onRefresh={refreshData}>
           <Outlet />
         </PullToRefresh>
       </main>

@@ -587,6 +587,8 @@
   },
   "common": {
     "pickDate": "Pick a date",
+    "pulling": "Pull down to refresh",
+    "refreshing": "Refreshing…",
     "save": "Save",
     "cancel": "Cancel",
     "confirm": "Confirm",

@@ -211,11 +211,24 @@ describe('POST /files: what gets stored', () => {
     },
   );
 
-  dbIt('accepts PNG and WebP and keeps their type', async () => {
+  dbIt('accepts PNG and WebP; a PNG is stored as WebP, transparency and all', async () => {
     const a = await uploadOk(token.M02, { name: 'a.png', data: await png() });
     const b = await uploadOk(token.M02, { name: 'b.webp', data: await webp() });
-    expect([a.mime, b.mime]).toEqual(['image/png', 'image/webp']);
+    expect([a.mime, b.mime]).toEqual(['image/webp', 'image/webp']);
+    expect(a.original_name).toBe('a.webp');
     expect(a.width).toBe(40);
+    const stored = readFileSync(join(dir, (await rowOf(a.id))['path']));
+    const meta = await sharp(stored).metadata();
+    expect([meta.format, meta.hasAlpha]).toEqual(['webp', true]);
+  });
+
+  dbIt('a screenshot-like PNG gets much smaller', async () => {
+    // A phone-sized picture with a colour gradient and forty lines of text, like a bKash screenshot.
+    const lines = Array.from({ length: 40 }, (_, i) => `<text x="40" y="${120 + i * 44}" font-size="30" fill="#222">Payment ${i + 1}: sent, TrxID 9AB${i}XYZ</text>`).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2136e"/><stop offset="1" stop-color="#ffd6e7"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#g)"/><circle cx="800" cy="300" r="260" fill="#fff" fill-opacity="0.35"/>${lines}</svg>`;
+    const input = await sharp(Buffer.from(svg)).png().toBuffer();
+    const out = await uploadOk(token.M02, { name: 'shot.png', data: input });
+    expect(Number(out.size_bytes)).toBeLessThan(input.length / 2);
   });
 
   dbIt('scales very large images down', async () => {
@@ -225,7 +238,7 @@ describe('POST /files: what gets stored', () => {
         .jpeg()
         .toBuffer(),
     });
-    expect([out.width, out.height]).toEqual([4096, 2048]);
+    expect([out.width, out.height]).toEqual([2048, 1024]);
   });
 
   dbIt('stores a PDF exactly as sent', async () => {
@@ -390,10 +403,10 @@ describe('GET /files/:id: who can see what', () => {
     expect(res.rawPayload.equals(readFileSync(join(dir, (await rowOf(out.id))['path'])))).toBe(
       true,
     );
-    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['content-type']).toBe('image/webp');
     expect(res.headers['content-length']).toBe(out.size_bytes);
     expect(res.headers['content-disposition']).toBe(
-      `inline; filename="scan.png"; filename*=UTF-8''scan.png`,
+      `inline; filename="scan.webp"; filename*=UTF-8''scan.webp`,
     );
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['cache-control']).toBe('no-store');
@@ -633,7 +646,7 @@ describe('Idempotency-Key on POST /files', () => {
     const results = await Promise.all(
       Array.from({ length: 6 }, () => upload(token.M02, { name: 'idem-e.png', data, key: k })),
     );
-    expect(await countNamed('idem-e.png')).toBe(1);
+    expect(await countNamed('idem-e.webp')).toBe(1); // a PNG is stored, and named, as WebP
     const created = results.filter((r) => r.statusCode === 201);
     expect(created.length).toBeGreaterThanOrEqual(1);
     expect(results.every((r) => r.statusCode === 201 || r.statusCode === 409)).toBe(true);

@@ -282,6 +282,13 @@ function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean
                 </dd>
               )}
             </div>
+            {split.cost !== null && split.cost > 0n && (
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full border-2 border-accent" aria-hidden="true" />
+                <dt className="flex-1 text-muted">{t('home.split.costInvested')}</dt>
+                <dd className="font-semibold">{taka(split.cost)}</dd>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
               <dt className="flex-1 text-muted">{t('home.split.invested')}</dt>

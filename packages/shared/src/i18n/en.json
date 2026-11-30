@@ -54,7 +54,8 @@
     "duesNotYetCreated": "This month's dues are not created yet. Money paid in advance is kept as credit and goes to them once they are.",
     "split": {
       "cash": "Usable balance",
-      "invested": "Invested (latest value)",
+      "costInvested": "Total invested",
+      "invested": "Latest value of investments",
       "lessLevy": "{{sign}}levy fund {{amount}}",
       "lessOwed": "{{sign}}owed to others {{amount}}"
     },

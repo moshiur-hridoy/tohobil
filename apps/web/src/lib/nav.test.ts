@@ -11,8 +11,8 @@ const nav: NavResponse = {
     { account: 'CASH_BKASH', balance_paisa: '1200000' },
   ],
   assets: [
-    { id: 'a', name: 'Gold shop', status: 'held', valuation_paisa: '30000000', value_as_of: '2026-10-01' },
-    { id: 'b', name: 'Land', status: 'held', valuation_paisa: '10000000', value_as_of: null },
+    { id: 'a', name: 'Gold shop', status: 'held', cost_paisa: '25000000', valuation_paisa: '30000000', value_as_of: '2026-10-01' },
+    { id: 'b', name: 'Land', status: 'held', cost_paisa: '10000000', valuation_paisa: '10000000', value_as_of: null },
   ],
   deductions: [
     { account: 'CHARITY_PAYABLE', balance_paisa: '2500000' },
@@ -25,7 +25,7 @@ const nav: NavResponse = {
 describe('fundSplit', () => {
   it('adds up to the server net assets', () => {
     const s = fundSplit(nav);
-    expect(s).toEqual({ cash: 13200000n, ownCash: 10200000n, invested: 40000000n, charity: 2500000n, levy: 0n, otherOwed: 500000n, advance: 200000n, total: 50200000n });
+    expect(s).toEqual({ cash: 13200000n, ownCash: 10200000n, invested: 40000000n, cost: 35000000n, charity: 2500000n, levy: 0n, otherOwed: 500000n, advance: 200000n, total: 50200000n });
     // The advance stays in the total: it is the server's net assets plus the advance.
     expect(s.total).toBe(BigInt(nav.net_assets_paisa) + s.advance);
   });

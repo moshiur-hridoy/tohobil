@@ -13,7 +13,7 @@ export interface NavBreakdown {
   shares_outstanding: bigint;
   nav_per_share_paisa: bigint;
   cash: { account: string; balance_paisa: bigint }[];
-  assets: { id: string; name: string; status: string; valuation_paisa: bigint; value_as_of: string | null }[];
+  assets: { id: string; name: string; status: string; cost_paisa: bigint; valuation_paisa: bigint; value_as_of: string | null }[];
   deductions: { account: string; balance_paisa: bigint }[];
   /** `latest_as_of` is the last valuation (null if never valued); `acquired_on` the purchase, which counts as one. */
   stale_valuations: { id: string; name: string; partner_id: string | null; latest_as_of: string | null; acquired_on: string | null }[];
@@ -88,6 +88,7 @@ export async function computeNav(deps: NavDeps): Promise<NavBreakdown> {
       id: row.id,
       name: row.name,
       status: row.status,
+      cost_paisa: BigInt(row.cost_paisa),
       valuation_paisa: value_paisa,
       value_as_of: val?.as_of ?? null,
     });

@@ -10,18 +10,19 @@ export const charityBalance = (accounts: AccountBalance[]): bigint =>
  * `total = ownCash + invested`. The members' advance stays in the total (it is spent or invested like
  * any cash), so `total` is the server's net assets plus `advance`; the share value still leaves it out.
  */
-export function fundSplit(nav: NavResponse): { cash: bigint; ownCash: bigint; invested: bigint; charity: bigint; levy: bigint; otherOwed: bigint; advance: bigint; total: bigint } {
+export function fundSplit(nav: NavResponse): { cash: bigint; ownCash: bigint; invested: bigint; cost: bigint | null; charity: bigint; levy: bigint; otherOwed: bigint; advance: bigint; total: bigint } {
   const sum = (rows: Array<{ balance_paisa: string } | { valuation_paisa: string }>) =>
     rows.reduce((s, r) => s + BigInt('balance_paisa' in r ? r.balance_paisa : r.valuation_paisa), 0n);
   const of = (account: string) => sum(nav.deductions.filter((d) => d.account === account));
   const cash = sum(nav.cash);
   const invested = sum(nav.assets);
+  const cost = nav.assets.every((a) => a.cost_paisa !== undefined) ? nav.assets.reduce((s, a) => s + BigInt(a.cost_paisa!), 0n) : null;
   const charity = of('CHARITY_PAYABLE');
   const levy = of('LEVY_CLEARING');
   const advance = memberAdvance(nav);
   const otherOwed = sum(nav.deductions) - charity - levy - advance;
   const ownCash = cash - charity - levy - otherOwed;
-  return { cash, ownCash, invested, charity, levy, otherOwed, advance, total: ownCash + invested };
+  return { cash, ownCash, invested, cost, charity, levy, otherOwed, advance, total: ownCash + invested };
 }
 
 /** The members' unspent advance in `GET /nav`: in the fund's accounts, but theirs until the month comes. */

@@ -130,10 +130,9 @@ Read the dry-run report first (counts, warnings, opening-balance adjustments). T
 ## 8. Updating later
 
 > **Automatic jobs are off until you switch them on** (`AUTO_JOBS=on`). Follow "Automatic jobs" in
-> `docs/RUNBOOK.md` once, after deploying the version that introduced the switch. That one update also
-> needs the new lines from `infra/docker-compose.portainer.yml` added in the stack editor (add the lines;
-> do not replace text that has values typed into it). To send phone notifications before then, see "Phone
-> notifications only" there (`SEND_NOTIFICATIONS`).
+> `docs/RUNBOOK.md` once. It adds a few lines in the stack editor (add the lines; do not replace text that has
+> values typed into it). Until then, "Phone notifications only" there sends notifications (`SEND_NOTIFICATIONS`),
+> and each month's dues are made by hand.
 
 1. Release with `pnpm release minor` (or `patch`, see `docs/RELEASES.md`), wait for the green `build-images` run, note the new `Deploy tag`.
 2. Portainer, the stack, **Editor**, change `TAG` in the environment variables to the new version (for example `v1.8.0`), **Update the stack**. Tick **Re-pull image**.
@@ -148,9 +147,11 @@ version"). Migrations are forward-only, so for a rollback after a schema change,
 
 Everything in `docs/GO-LIVE.md` still applies. In short: System screen shows a green backup **and** a green weekly restore test; the sheet import was verified (`pnpm import:verify`); owner decisions agreed; set `CLOUDFLARED_TAG` to a tested version instead of `latest`.
 
-## Running next to the Google Sheet until January
+## The Google Sheet beside the app
 
-Keep the Google Sheet as the real record. Until the cutover, use the app with fictional or rehearsal data only, and re-import the sheet to rehearse. On the cutover day: freeze the sheet, run the final import, run `import:verify`, compare the totals with the sheet, then announce the app as the record.
+Members have used the app since 30 October 2026, and a Google Sheet is kept beside it as a fallback. The importer
+(section 7) loads a database only once: loading the sheet again means a new, empty database and new PINs for
+everyone, so never do it to correct a single entry. Correct entries in the app, by reversal.
 
 ## Resources on the server
 

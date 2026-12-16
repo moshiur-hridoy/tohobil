@@ -93,7 +93,7 @@ export function DateInput({ className = 'field w-full', value, onClick, ...rest 
         {...rest}
         type="date"
         value={value}
-        className={`${inner.join(' ')} w-full text-transparent caret-transparent`}
+        className={`${inner.join(' ')} date-cover w-full text-transparent caret-transparent`}
         onClick={(e) => {
           try {
             e.currentTarget.showPicker();

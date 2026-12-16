@@ -54,10 +54,17 @@
     background-repeat: no-repeat;
     background-position: right 0.875rem center;
   }
-  /* DateInput draws its own calendar icon; the browser's stays on top, invisible, so a tap on it still opens the picker */
+  /* The browser's picker icon on month, time and date-time boxes (it follows the theme's color-scheme). */
   .field::-webkit-calendar-picker-indicator {
-    opacity: 0;
     cursor: pointer;
+  }
+  /* DateInput draws its own calendar icon; only there the browser's stays on top, invisible, so a tap on it still opens the picker */
+  .date-cover::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+  /* its own text is hidden under DateInput's; this also hides the blue mark on the chosen day or month part */
+  .date-cover::-webkit-datetime-edit {
+    opacity: 0;
   }
   /* A table row that can be pointed at or chosen (`aria-selected`), in a table inset in its card: the
      fill sits on the cells, so its two ends take the system's corners. */

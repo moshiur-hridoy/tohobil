@@ -270,10 +270,12 @@ export function ProposalFields({ type, form, onChange, hidden = [] }: { type: Pr
               <option value="">—</option>
               {f.kind.select.map((o) => <option key={o} value={o}>{t(`proposalOptions.${o}`, { defaultValue: o })}</option>)}
             </select>
+          ) : f.kind === 'date' ? (
+            <DateInput className={inputClass} value={form.values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
           ) : (
             <input
               className={inputClass}
-              type={f.kind === 'date' ? 'date' : f.kind === 'month' ? 'month' : 'text'}
+              type={f.kind === 'month' ? 'month' : 'text'}
               inputMode={f.kind === 'money' || f.kind === 'decimal' || f.kind === 'int' ? 'decimal' : undefined}
               value={form.values[f.key] ?? ''}
               onChange={(e) => set(f.key, e.target.value)}

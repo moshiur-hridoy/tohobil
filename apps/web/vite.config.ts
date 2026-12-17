@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { readFileSync } from 'fs';
-import { isOfflineReadableApiRequest } from './src/lib/api-cache-matcher';
 
 // The app's version is the repository's (root package.json); `pnpm release` raises it (docs/RELEASES.md).
 const APP_VERSION = (JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }).version;
@@ -47,21 +46,6 @@ export default defineConfig({
         // Push and notification-click handlers (public/push-sw.js).
         importScripts: ['push-sw.js'],
         navigateFallbackDenylist: [/^\/api\//],
-        runtimeCaching: [
-          {
-            // A function, not a regex: Workbox tests a RegExp against the full URL for same-origin
-            // requests, so the original `^\/api\/...` pattern never matched and nothing was cached.
-            // The function is serialised into the worker, so it must be self-contained (see its file).
-            urlPattern: isOfflineReadableApiRequest,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache-v1',
-              networkTimeoutSeconds: 4,
-              expiration: { maxEntries: 100, maxAgeSeconds: 24 * 60 * 60 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
-        ],
       },
     }),
   ],

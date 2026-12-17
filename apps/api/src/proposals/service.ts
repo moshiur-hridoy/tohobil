@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features';
 import type pg from 'pg';
 import {
   type Clock,
@@ -184,6 +185,7 @@ export async function createProposal(
 
   return await inTransaction(deps.pool, async (db) => {
     await ensureMemberCanPropose(db, user.member_id);
+    if (input.type === 'charity_donation') await requireFeature(db, 'feature_charity');
     const subjectMemberId = await resolveSubjectMemberId(db, input.type, input.payload, input.subject_member_id);
     // Caught before the vote rather than when the passed proposal is executed.
     if (input.type === 'new_member') await ensurePhoneFree(db, String(input.payload.phone));
@@ -646,6 +648,7 @@ export async function reopenProposal(
       | ProposalRow
       | undefined;
     if (!proposal) throw notFound('proposal.not_found', 'Proposal not found');
+    if (proposal.type === 'charity_donation') await requireFeature(db, 'feature_charity');
     if (proposal.status !== 'approved' && proposal.status !== 'rejected') {
       throw conflict('proposal.not_reopenable', 'Only a finished vote that was not carried out can be reopened');
     }

@@ -1,3 +1,5 @@
+import type pg from 'pg';
+import { requireFeature } from '../settings/features';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { telegramConnectSchema, telegramEnableSchema } from '@barakah/shared';
@@ -9,9 +11,13 @@ import type { TelegramService } from '../telegram/service';
  * anything needs the authenticator code. The webhook is public but answers only to the secret that
  * Telegram was given when the bot was connected.
  */
-export function telegramRoutes(telegram: TelegramService, guards: Guards) {
+export function telegramRoutes(telegram: TelegramService, guards: Guards, pool: pg.Pool) {
   return async function register(instance: FastifyInstance): Promise<void> {
     const app = instance.withTypeProvider<ZodTypeProvider>();
+    app.addHook('preHandler', async (req) => {
+      // Acknowledge and discard disabled webhooks in handleUpdate so Telegram cannot replay them later.
+      if (!req.routeOptions.url?.endsWith('/webhook')) await requireFeature(pool, 'feature_telegram');
+    });
     const { authenticate, requireRole, requireStepUp } = guards;
     const cashier = [authenticate, requireRole('cashier')];
     const cashierStepUp = [authenticate, requireRole('cashier'), requireStepUp];

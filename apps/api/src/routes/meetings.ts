@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Logger } from 'pino';
@@ -44,6 +45,7 @@ export function meetingRoutes(deps: MeetingRouteDeps, guards: Guards) {
 
   return async function register(instance: FastifyInstance): Promise<void> {
     const app = instance.withTypeProvider<ZodTypeProvider>();
+    app.addHook('preHandler', async () => requireFeature(deps.pool, 'feature_meetings'));
     const { authenticate, requireRole } = guards;
     const cashier = [authenticate, requireRole('cashier')];
 

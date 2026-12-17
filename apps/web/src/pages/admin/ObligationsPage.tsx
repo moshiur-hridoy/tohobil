@@ -1,3 +1,5 @@
+import { CharityPage } from './CharityPage';
+import { useFeatures } from '../../lib/features';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +37,7 @@ interface Financing {
 
 /** Cashier: special contributions (who has paid) and the instalments of deferred purchases (spec 18.7). The levy fund lives on the charity & levy page. */
 export function ObligationsPage() {
+  const { enabled } = useFeatures();
   const { t } = useTranslation();
   const { me } = useAuth();
   const qc = useQueryClient();
@@ -64,6 +67,8 @@ export function ObligationsPage() {
           value={financing.data ? (next ? fmtDate(next.due_on) : '—') : null}
           sub={next ? `${next.asset} · ${taka(next.amount_paisa)}` : undefined} />
       </StatGrid>
+
+      {!enabled('feature_charity') && <CharityPage levyOnly />}
 
       {(special.error || (special.data && special.data.items.length > 0)) && (
         <Card className="px-5 pb-3 pt-5 sm:px-6">

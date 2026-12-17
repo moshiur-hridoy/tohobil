@@ -4,6 +4,7 @@
  */
 
 import { STEP_UP_PIN_HEADER } from '@barakah/shared';
+import { getConnection, isOfflineReadable, readThrough, trackConnection } from './offline';
 
 export class ApiError extends Error {
   constructor(
@@ -105,7 +106,7 @@ export async function toError(res: Response): Promise<ApiError> {
 async function sendWithRefresh(path: string, opts: RequestOptions): Promise<Response> {
   let res = await send(path, opts);
 
-  if (res.status === 401 && opts.auth !== false && refresher) {
+  if (res.status === 401 && path !== '/auth/logout' && opts.auth !== false && refresher) {
     const body = (await res.clone().json().catch(() => null)) as { code?: string } | null;
     if (body?.code === 'auth.token_expired' || body?.code === 'auth.unauthorized') {
       inflightRefresh ??= refresher().finally(() => {
@@ -138,6 +139,24 @@ async function sendWithRefresh(path: string, opts: RequestOptions): Promise<Resp
 }
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const load = async () => {
+    const offline = getConnection().offline;
+    const write = (opts.method ?? 'GET') !== 'GET';
+    if (offline && write && (path === '/payments' || path === '/payments/cashier-entry' || path.endsWith('/vote'))) {
+      throw new ApiError(0, 'network', 'Offline');
+    }
+    // A saved profile can open while refresh is pending. Avoid a burst of unauthenticated
+    // requests. Only the profile probe needs to resume the session on retry or focus.
+    if (!accessToken && offline && opts.auth !== false && refresher && !write) {
+      if (path !== '/me' || !(await refresher())) throw new ApiError(0, 'network', 'Offline');
+    }
+    return request<T>(path, opts);
+  };
+  // Some reads are kept on the device and shown when the server cannot be reached (lib/offline.ts).
+  return opts.auth !== false && (opts.method ?? 'GET') === 'GET' && isOfflineReadable(path) ? readThrough(path, load) : trackConnection(load);
+}
+
+async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   const res = await sendWithRefresh(path, opts);
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;

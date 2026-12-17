@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { PillWithTimeLeft, TurnoutDots, writtenText } from './ProposalCardParts';
 import { api } from '../lib/api';
 import { errorMessage } from '../lib/errors';
+import { useConnection } from '../lib/offline';
 import type { ProposalSummary } from '../lib/types';
 import { choiceTone } from '../lib/voteTone';
 
@@ -13,6 +14,7 @@ const CHOICES = ['yes', 'no', 'abstain'] as const;
 export function ProposalVoteCard({ proposal }: { proposal: ProposalSummary }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { offline } = useConnection();
   const vote = useMutation({
     mutationFn: (choice: (typeof CHOICES)[number]) => api(`/proposals/${proposal.id}/vote`, { method: 'POST', body: { choice } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['proposals'] }),
@@ -46,7 +48,7 @@ export function ProposalVoteCard({ proposal }: { proposal: ProposalSummary }) {
                   key={choice}
                   type="button"
                   aria-pressed={active}
-                  disabled={vote.isPending}
+                  disabled={vote.isPending || offline}
                   onClick={() => vote.mutate(choice)}
                   className={`btn h-12 px-0 text-base font-bold ${choiceTone(choice, active)}`}
                 >

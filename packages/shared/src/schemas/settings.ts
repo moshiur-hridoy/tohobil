@@ -22,7 +22,14 @@ export const paymentInstructionsValueSchema = z.object({
 
 export type PaymentInstructions = z.infer<typeof paymentInstructionsValueSchema>;
 
+export const FEATURE_KEYS = ['feature_meetings', 'feature_charity', 'feature_rent', 'feature_telegram'] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
 export const settingsUpdateSchema = z.discriminatedUnion('key', [
+  z.object({ key: z.literal('feature_meetings'), value: z.boolean() }),
+  z.object({ key: z.literal('feature_charity'), value: z.boolean() }),
+  z.object({ key: z.literal('feature_rent'), value: z.boolean() }),
+  z.object({ key: z.literal('feature_telegram'), value: z.boolean() }),
   z.object({ key: z.literal('payment_instructions'), value: paymentInstructionsValueSchema }),
   z.object({ key: z.literal('fund_name'), value: z.string().trim().min(1).max(120) }),
   z.object({ key: z.literal('sms_enabled'), value: z.boolean() }),

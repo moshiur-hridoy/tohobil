@@ -1,3 +1,4 @@
+import { useFeatures } from './lib/features';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { MemberLayout } from './layouts/MemberLayout';
 import { ADMIN_NAV, CashierLayout } from './layouts/CashierLayout';
@@ -77,6 +78,7 @@ function Landing() {
 }
 
 export function App() {
+  const { enabled } = useFeatures();
   return (
     <>
       <Routes>
@@ -120,15 +122,15 @@ export function App() {
           <Route path="/admin/members" element={<MembersAdminPage />} />
           <Route path="/admin/proposals" element={<ProposalsPage />} />
           <Route path="/admin/rules" element={<RulesPage />} />
-          <Route path="/admin/meetings" element={<MeetingsPage />} />
-          <Route path="/admin/charity" element={<CharityPage />} />
+          <Route path="/admin/meetings" element={enabled('feature_meetings') ? <MeetingsPage /> : <Navigate to="/admin" replace />} />
+          <Route path="/admin/charity" element={enabled('feature_charity') ? <CharityPage /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/settings" element={<SettingsPage />} />
           <Route path="/admin/notifications" element={<AdminNotificationsPage />} />
           <Route path="/admin/assets" element={<AdminAssetsPage />} />
           <Route path="/admin/assets/investment/:id" element={<AdminHoldingPage />} />
           <Route path="/admin/reconcile" element={<ReconcilePage />} />
           <Route path="/admin/reports" element={<ReportsPage />} />
-          <Route path="/admin/rent" element={<AdminRentPage />} />
+          <Route path="/admin/rent" element={enabled('feature_rent') ? <AdminRentPage /> : <Navigate to="/admin" replace />} />
           <Route path="/admin/obligations" element={<ObligationsPage />} />
           <Route path="/admin/settlements" element={<AdminSettlementsPage />} />
           {ADMIN_NAV.filter(([to]) => !['/admin', '/admin/matrix', '/admin/payments', '/admin/ledger', '/admin/members', '/admin/proposals', '/admin/rules', '/admin/meetings', '/admin/charity', '/admin/settings', '/admin/notifications', '/admin/assets', '/admin/reconcile', '/admin/reports', '/admin/rent', '/admin/obligations', '/admin/settlements', '/admin/system'].includes(to)).map(([to, key]) => (

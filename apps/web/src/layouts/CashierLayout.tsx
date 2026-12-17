@@ -1,5 +1,8 @@
+import { useFeatures } from '../lib/features';
 import { usesPinStepUp } from '@barakah/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Icon } from '../components/ui';
 import { Link, Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
@@ -9,6 +12,7 @@ import { localDigits } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
 import { PushPrompt } from '../components/PushPrompt';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { OwnerConflictBanner } from '../components/OwnerConflictBanner';
 import { Wordmark } from '../components/Logo';
 import { PrivacyToggle } from '../components/PrivacyToggle';
@@ -81,6 +85,9 @@ const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
 ];
 
 const TOTP_ICON = 'M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z';
+const BACK_ICON = 'M19 12H5M11 18l-6-6 6-6';
+const MENU_ICON = 'M4 7h16M4 12h16M4 17h16';
+const CLOSE_ICON = 'M6 6l12 12M18 6L6 18';
 const LOGOUT_ICON = 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11';
 
 /** Links that live outside /admin (the authenticator setup page is shared with the member side). */
@@ -118,8 +125,10 @@ function useNavAttention(): Partial<Record<AdminRoute, boolean>> {
   const objections = useQuery({ queryKey: ['nav', 'objections-open'], queryFn: () => api<{ items: unknown[] }>('/objections?status=open&limit=1'), ...POLL });
   const toExecute = useQuery({ queryKey: ['nav', 'proposals-approved'], queryFn: () => api<{ items: unknown[] }>('/proposals?status=approved&limit=1'), ...POLL });
   const settlements = useQuery({ queryKey: ['nav', 'settlements'], queryFn: () => api<{ items: Array<{ status: string }> }>('/settlements'), ...POLL });
-  const meetings = useQuery({ queryKey: ['nav', 'meetings'], queryFn: () => api<{ items: Array<{ status: string }> }>('/meetings'), ...POLL });
+  const { enabled } = useFeatures();
+  const meetings = useQuery({ enabled: enabled('feature_meetings'), queryKey: ['nav', 'meetings'], queryFn: () => api<{ items: Array<{ status: string }> }>('/meetings'), ...POLL });
   const rent = useQuery({
+    enabled: enabled('feature_rent'),
     queryKey: ['nav', 'rent', period],
     queryFn: () => api<{ items: Array<{ amount_paisa: string; received_paisa: string; due_date: string }> }>(`/rent/expected?period=${period}`),
     ...POLL,
@@ -151,6 +160,7 @@ function labelForRoute(to: AdminRoute): string {
 export function CashierLayout() {
   const { t } = useTranslation();
   const [hidden] = useHiddenNav();
+  const { visible } = useFeatures();
   // Votes still running, shown as a count beside "Proposals" so nobody has to open the page to find out.
   const open = useQuery({
     queryKey: ['proposals', 'open-count'],
@@ -164,6 +174,36 @@ export function CashierLayout() {
   const { me } = useAuth();
   const usesAuthenticator = !!me && !usesPinStepUp(me.roles);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const navGroups = (onPick?: () => void) => (
+    <div onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onPick?.(); }}>
+      {NAV_GROUPS.filter((group) => group.routes.some((to) => visible(to) && !hidden.has(to))).map((group) => (
+        <div key={group.titleKey}>
+          <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">
+            {t(group.titleKey)}
+          </div>
+          {group.routes.filter((to) => visible(to) && !hidden.has(to)).map((to) => (
+            <SidebarLink
+              key={to}
+              to={to}
+              label={t(labelForRoute(to))}
+              icon={ADMIN_NAV_META[to].icon}
+              badge={badgeFor(to)}
+              dot={attention[to] ?? false}
+            />
+          ))}
+        </div>
+      ))}
+      {usesAuthenticator && (
+        <div>
+          <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{t('totp.title')}</div>
+          <ExtraLink to="/totp" label={t('totp.title')} icon={TOTP_ICON} />
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Sidebar (desktop, 1024px and above) */}
@@ -176,29 +216,7 @@ export function CashierLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
-          {NAV_GROUPS.filter((group) => group.routes.some((to) => !hidden.has(to))).map((group) => (
-            <div key={group.titleKey}>
-              <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">
-                {t(group.titleKey)}
-              </div>
-              {group.routes.filter((to) => !hidden.has(to)).map((to) => (
-                <SidebarLink
-                  key={to}
-                  to={to}
-                  label={t(labelForRoute(to))}
-                  icon={ADMIN_NAV_META[to].icon}
-                  badge={badgeFor(to)}
-                  dot={attention[to] ?? false}
-                />
-              ))}
-            </div>
-          ))}
-          {usesAuthenticator && (
-            <div>
-              <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{t('totp.title')}</div>
-              <ExtraLink to="/totp" label={t('totp.title')} icon={TOTP_ICON} />
-            </div>
-          )}
+          {navGroups()}
         </nav>
         <Link to="/menu/whats-new" className="border-t border-border px-4 pt-2 text-xs text-muted hover:text-foreground">
           {t('whatsNew.version', { version: localDigits(APP_VERSION) })} · {t('whatsNew.title')}
@@ -211,9 +229,36 @@ export function CashierLayout() {
         </div>
       </aside>
 
-      {/* Stacked mobile layout: the cashier must be able to confirm a payment from a phone */}
+      {/* Phone top bar: stays put while the page scrolls, so the way back and the full menu are always in reach. */}
+      <header className="sticky top-0 z-30 border-b border-border bg-card lg:hidden">
+        <div className="flex items-center justify-between gap-2 p-2">
+          <ExtraLink to="/home" label={t('admin.backToMember')} icon={BACK_ICON} compact />
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+            className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-hover"
+          >
+            <Icon d={menuOpen ? CLOSE_ICON : MENU_ICON} size={20} />
+            <span>{t('nav.menu')}</span>
+          </button>
+        </div>
+        {menuOpen && (
+          <nav aria-label={t('nav.menu')} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-border bg-card px-2 pb-3 shadow-lift">
+            {navGroups(() => setMenuOpen(false))}
+            <div className="mt-3 flex items-center gap-1 border-t border-border pt-2">
+              <LogoutButton />
+              <LanguageToggle />
+              <PrivacyToggle />
+              <ThemeToggle />
+            </div>
+          </nav>
+        )}
+      </header>
+
+      {/* The quick row of pages under the top bar: swipe sideways for the rest. */}
       <nav className="flex gap-1 overflow-x-auto border-b border-border bg-card p-2 lg:hidden">
-        {ADMIN_NAV.filter(([to]) => !hidden.has(to)).map(([to, key]) => (
+        {ADMIN_NAV.filter(([to]) => visible(to) && !hidden.has(to)).map(([to, key]) => (
           <SidebarLink
             key={to}
             to={to}
@@ -224,16 +269,10 @@ export function CashierLayout() {
             compact
           />
         ))}
-        {usesAuthenticator && <ExtraLink to="/totp" label={t('totp.title')} icon={TOTP_ICON} compact />}
-        {/* Back to the member screens; on a phone there is no other way out of the admin pages. */}
-        <ExtraLink to="/home" label={t('admin.backToMember')} icon="M3 11l9-7 9 7M5 10v10h14V10" compact />
-        <LogoutButton compact />
-        <LanguageToggle />
-        <PrivacyToggle />
-          <ThemeToggle />
       </nav>
 
       <main className="min-w-0 flex-1">
+        <OfflineBanner />
         <OwnerConflictBanner />
         <PushPrompt />
         <div className="p-4 lg:p-6">
@@ -245,7 +284,7 @@ export function CashierLayout() {
 }
 
 /** Ends the session on this device (same as the member menu), then back to the sign-in screen. */
-function LogoutButton({ compact = false }: { compact?: boolean }) {
+function LogoutButton() {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -253,7 +292,7 @@ function LogoutButton({ compact = false }: { compact?: boolean }) {
     <button
       type="button"
       onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
-      className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm text-bad transition-colors hover:bg-bad-bg ${compact ? 'whitespace-nowrap' : 'min-w-0 flex-1'}`}
+      className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm text-bad transition-colors hover:bg-bad-bg min-w-0 flex-1`}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={LOGOUT_ICON} />

@@ -1,3 +1,4 @@
+import { enabled } from '../settings/features';
 import type pg from 'pg';
 import { formatBDT, type Clock, type NotificationChannel } from '@barakah/shared';
 import type { Logger } from 'pino';
@@ -173,6 +174,11 @@ export async function sendQueuedNotifications(deps: NotificationDeps, batchSize 
   const smsRows: { rowId: string; memberId: string; body: string }[] = [];
 
   for (const row of rows) {
+    const feature = row.template === 'meeting_reminder' ? 'feature_meetings' : row.template === 'rent_overdue' ? 'feature_rent' : null;
+    if (feature && !(await enabled(deps.pool, feature))) {
+      await repo.markNotificationStatus(deps.pool, row.id, 'skipped', { error: 'feature_disabled' });
+      continue;
+    }
     const body = (row.payload._body as string) ?? '';
     const title = (row.payload._title as string) ?? undefined;
     if (row.channel === 'push') {

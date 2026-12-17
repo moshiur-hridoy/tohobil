@@ -1,3 +1,4 @@
+import { features } from '../settings/features';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -88,6 +89,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
         step_up_until:
           stepUpUntil && stepUpUntil > deps.clock.now() ? stepUpUntil.toISOString() : null,
         device_id: u.device_id,
+        features: await features(deps.pool),
         notify_prefs: (m.rows[0] as { notify_prefs: unknown } | undefined)?.notify_prefs ?? {},
       };
     });

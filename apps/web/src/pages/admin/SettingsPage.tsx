@@ -1,11 +1,13 @@
+import { useAuth } from '../../lib/auth';
+import { useFeatures } from '../../lib/features';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../../components/StateViews';
 import { AdminHeader, AdminPage, BTN_PRIMARY, Card, CardHead, FieldLabel, ICONS, Notice } from '../../components/admin';
-import { Icon, DateInput } from '../../components/ui';
-import { PAYMENT_METHODS, type PaymentMethod, type TelegramStatus } from '@barakah/shared';
+import { Icon, DateInput, Switch } from '../../components/ui';
+import { FEATURE_KEYS, type FeatureKey, PAYMENT_METHODS, type PaymentMethod, type TelegramStatus } from '@barakah/shared';
 import { api } from '../../lib/api';
 import type { PaymentInstructions } from '../../lib/types';
 import { ADMIN_NAV } from '../../layouts/CashierLayout';
@@ -51,9 +53,11 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 export function SettingsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab: SectionId = SECTIONS.some((s) => s.id === params.get('tab')) ? (params.get('tab') as SectionId) : 'general';
+  const { enabled } = useFeatures();
+  const sections = SECTIONS.filter((s) => s.id !== 'telegram' || enabled('feature_telegram'));
+  const tab: SectionId = sections.some((s) => s.id === params.get('tab')) ? (params.get('tab') as SectionId) : 'general';
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<SettingsResponse>('/settings') });
-  const telegram = useQuery({ queryKey: ['telegram'], queryFn: () => api<TelegramStatus>('/telegram') });
+  const telegram = useQuery({ enabled: enabled('feature_telegram'), queryKey: ['telegram'], queryFn: () => api<TelegramStatus>('/telegram') });
 
   if (settings.error) return <LoadError error={settings.error} onRetry={() => void settings.refetch()} />;
 
@@ -66,7 +70,7 @@ export function SettingsPage() {
           aria-label={t('settingsPage.sectionsNav')}
           className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-4 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
         >
-          {SECTIONS.map((s) => {
+          {sections.map((s) => {
             const active = s.id === tab;
             return (
               <button
@@ -91,7 +95,7 @@ export function SettingsPage() {
         </nav>
 
         <div className="min-w-0 max-w-3xl space-y-5">
-          {tab === 'general' && <GeneralSection data={settings.data} />}
+          {tab === 'general' && <><GeneralSection data={settings.data} /><FeatureCard /></>}
           {tab === 'payments' && <PaymentsSection data={settings.data} />}
           {tab === 'telegram' && <TelegramCard />}
           {tab === 'device' && <SidePanelCard />}
@@ -263,13 +267,14 @@ function PaymentsSection({ data }: { data: SettingsResponse | undefined }) {
 
 /** Which side-panel links to show. Kept on this device and applied at once; it needs no save. */
 function SidePanelCard() {
+  const { visible } = useFeatures();
   const { t } = useTranslation();
   const [hidden, setHidden] = useHiddenNav();
   return (
     <Card className="p-5">
       <CardHead icon={ICONS.grid} tone="bg-soft text-ink2" title={t('settingsPage.sidePanel')} sub={t('settingsPage.sidePanelHint')} />
       <ul className="grid gap-1 sm:grid-cols-2">
-        {ADMIN_NAV.filter(([to]) => !ALWAYS_SHOWN.includes(to)).map(([to, key]) => (
+        {ADMIN_NAV.filter(([to]) => visible(to) && !ALWAYS_SHOWN.includes(to)).map(([to, key]) => (
           <li key={to}>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-hover">
               <input type="checkbox" className="h-4 w-4" checked={!hidden.has(to)} onChange={(e) => setHidden(to, !e.target.checked)} />
@@ -278,6 +283,34 @@ function SidePanelCard() {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+function FeatureCard() {
+  const { t } = useTranslation();
+  const { me, refreshMe } = useAuth();
+  const { enabled } = useFeatures();
+  const qc = useQueryClient();
+  const change = useMutation({
+    mutationFn: (body: { key: FeatureKey; value: boolean }) => api('/settings', { method: 'PATCH', body }),
+    onSuccess: async () => {
+      await refreshMe();
+      await qc.invalidateQueries();
+    },
+  });
+  if (!me?.roles.includes('cashier')) return null;
+  return (
+    <Card className="p-5">
+      <CardHead icon={ICONS.sliders} title={t('features.title')} sub={t('features.hint')} />
+      {FEATURE_KEYS.map((key) => (
+        <div key={key} className="flex min-h-11 items-center justify-between gap-3 border-t border-border px-4 py-2">
+          <span className="text-sm font-semibold">{t(`features.${key}`)}</span>
+          <Switch label={t(`features.${key}`)} checked={enabled(key)} disabled={change.isPending}
+            onChange={(value) => change.mutate({ key, value })} />
+        </div>
+      ))}
+      <ActionError error={change.error} />
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features';
 import type pg from 'pg';
 import { methodAccount, type Clock } from '@barakah/shared';
 import { LEDGER_REF, postEntries, type PostedEntry } from '../ledger/service';
@@ -281,6 +282,7 @@ export async function recordDonationReceipt(
     actor: ClientCtx;
   },
 ): Promise<{ donation_id: string; ledger_seq: string }> {
+  await requireFeature(db, 'feature_charity');
   const proposal = await loadCharityProposal(db, input.proposal_id);
   if (proposal.status !== 'approved' && proposal.status !== 'executed') {
     throw badRequest('charity.not_approved', 'Donation proposal must be approved or executed');

@@ -1,3 +1,4 @@
+import { useFeatures } from '../../lib/features';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -62,6 +63,7 @@ interface SystemStatus {
 
 /** Every number here is computed from the API; nothing on this page is typed in (spec 19.5). */
 export function AdminDashboard() {
+  const { enabled } = useFeatures();
   const { t } = useTranslation();
   const today = todayDhaka();
   const period = today.slice(0, 7);
@@ -121,14 +123,14 @@ export function AdminDashboard() {
         <CollectedTile totals={matrix.data?.totals_by_period[period]} loaded={!!matrix.data} />
         <OverdueTile members={members.data?.items} />
         <PendingTile page={pending.data} count={pendingCount} />
-        <Kpi
+        {enabled('feature_charity') && <Kpi
           label={t('adminDash.charityBalance')}
           tone="bg-vio-bg text-vio"
           icon={ICONS.heart}
           to="/admin/charity"
           value={accounts.data ? taka(charityBalance(accounts.data.items)) : null}
           footer={t('adminDash.charityHint')}
-        />
+        />}
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">

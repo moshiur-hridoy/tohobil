@@ -1,3 +1,4 @@
+import { enabled, requireFeature } from '../settings/features';
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -111,6 +112,7 @@ export function createTelegramService(deps: TelegramDeps) {
   /** Read-modify-write under a row lock, so two button presses or two settings saves cannot interleave. */
   async function update<T>(fn: (db: pg.PoolClient, cfg: Config | null) => Promise<T>): Promise<T> {
     return inTransaction(pool, async (db) => {
+      await requireFeature(db, 'feature_telegram');
       // The row may not exist yet; make sure there is something to lock.
       const cfg = await load(db, true);
       return fn(db, cfg);
@@ -314,7 +316,7 @@ export function createTelegramService(deps: TelegramDeps) {
   async function notifyPending(paymentId: string): Promise<void> {
     try {
       const cfg = await load(pool);
-      if (!cfg?.enabled || !cfg.chat_id) return;
+      if (!cfg?.enabled || !cfg.chat_id || !(await enabled(pool, 'feature_telegram'))) return;
       const view = await paymentView(paymentId);
       if (!view || view.status !== 'pending') return;
       let html = view.html;
@@ -492,6 +494,7 @@ export function createTelegramService(deps: TelegramDeps) {
 
   /** Called by the route after the secret header checked out. Errors are logged, never returned to Telegram. */
   async function handleUpdate(upd: Update): Promise<void> {
+    if (!(await enabled(pool, 'feature_telegram'))) return;
     const cfg = await load(pool);
     if (!cfg) return;
     try {

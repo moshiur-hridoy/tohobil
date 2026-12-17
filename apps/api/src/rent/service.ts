@@ -1,9 +1,10 @@
+import { enabled, requireFeature } from '../settings/features';
 import type pg from 'pg';
 import { methodAccount, type Clock } from '@barakah/shared';
 import type { RentReceipt, RentStreamCreate, RentStreamUpdate } from '@barakah/shared';
 import { notFound, badRequest } from '../lib/errors';
 import { audit } from '../lib/audit';
-import type { Db } from '../lib/tx';
+import { inTransaction, type Db } from '../lib/tx';
 import { postEntries, type LedgerActor } from '../ledger/service';
 
 export interface RentDeps {
@@ -21,6 +22,7 @@ export async function createStream(deps: RentDeps, actor: RentActor, input: Rent
   return deps.pool.connect().then(async (client) => {
     try {
       await client.query('BEGIN');
+      await requireFeature(client, 'feature_rent');
       if (input.asset_id) {
         const a = await client.query(`SELECT 1 FROM assets WHERE id = $1`, [input.asset_id]);
         if (a.rowCount === 0) throw notFound('asset.not_found', 'Asset not found');
@@ -64,6 +66,7 @@ export async function updateStream(deps: RentDeps, actor: RentActor, id: string,
   return deps.pool.connect().then(async (client) => {
     try {
       await client.query('BEGIN');
+      await requireFeature(client, 'feature_rent');
       const exists = await client.query(`SELECT 1 FROM rent_streams WHERE id = $1`, [id]);
       if (exists.rowCount === 0) throw notFound('rent_stream.not_found', 'Rent stream not found');
 
@@ -155,7 +158,14 @@ export async function listStreams(db: Db, filters: { limit: number; cursor?: str
   return { items: rows, nextCursor };
 }
 
-export async function generateExpectedRent(db: Db, period: string): Promise<{ created: number }> {
+export async function generateExpectedRent(pool: pg.Pool, period: string): Promise<{ created: number }> {
+  return inTransaction(pool, async (db) => {
+    if (!(await enabled(db, 'feature_rent'))) return { created: 0 };
+    return generatePeriod(db, period);
+  });
+}
+
+async function generatePeriod(db: Db, period: string): Promise<{ created: number }> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
     throw badRequest('period.invalid_format', 'Period must be YYYY-MM');
   }
@@ -236,6 +246,7 @@ export async function receiveRent(
   return deps.pool.connect().then(async (client) => {
     try {
       await client.query('BEGIN');
+      await requireFeature(client, 'feature_rent');
       const rowRes = await client.query(
         `SELECT e.*, s.due_day, s.monthly_amount_paisa
          FROM rent_expected e

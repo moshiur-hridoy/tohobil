@@ -248,7 +248,7 @@ export async function buildApp({
       { prefix: '/api/v1' },
     );
     await app.register(referenceRoutes(deps, guards), { prefix: '/api/v1' });
-    await app.register(settingsRoutes({ pool: deps.pool }, guards), { prefix: '/api/v1' });
+    await app.register(settingsRoutes({ pool: deps.pool, clock }, guards), { prefix: '/api/v1' });
     await app.register(ledgerRoutes(deps, guards), { prefix: '/api/v1' });
     const paymentDeps = { ...deps, log: log as unknown as Logger, pushSender, smsProvider };
     const telegram = createTelegramService({
@@ -265,7 +265,7 @@ export async function buildApp({
       paymentRoutes({ ...paymentDeps, onSubmitted: (id) => void telegram.notifyPending(id) }, guards),
       { prefix: '/api/v1' },
     );
-    await app.register(telegramRoutes(telegram, guards), { prefix: '/api/v1' });
+    await app.register(telegramRoutes(telegram, guards, deps.pool), { prefix: '/api/v1' });
     await app.register(matrixRoutes(deps, guards), { prefix: '/api/v1' });
     await app.register(objectionRoutes(deps, guards), { prefix: '/api/v1' });
     await app.register(

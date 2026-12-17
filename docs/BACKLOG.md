@@ -89,6 +89,14 @@ Open decisions:
 3. Source: newly issued shares, a leaving member's share offered first, or both? **Suggested both**,
    leaving member's share first.
 
+## 5. Switch whole features off for the fund (settings)
+
+**Built** (ASSUMPTIONS 156). Cashier Settings controls meetings, charity donations, shop rent and
+Telegram for everyone. All four start on. Changes are audited, pending work blocks disabling, and
+history is retained. Members, payments, ledger, voting, constitution and backups stay available.
+Fine and settlement accounting continues. Levy and expense controls remain under Obligations when
+charity is off.
+
 ## Smaller items
 
 - Privacy mode: the dashboard collection chart still shows bar heights; blur them too.

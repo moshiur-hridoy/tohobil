@@ -1,3 +1,4 @@
+import { enabled, requireFeature } from '../settings/features';
 import type pg from 'pg';
 import type { Clock, MeetingAttendance, MeetingSchedule, MeetingStatus, AttendanceStatus } from '@barakah/shared';
 import { audit } from '../lib/audit';
@@ -138,6 +139,7 @@ async function lockMeeting(tx: Db, id: string, allowed: MeetingStatus[]): Promis
 
 export async function createMeeting(deps: MeetingDeps, actor: MeetingActor, input: MeetingSchedule): Promise<string> {
   return inTransaction(deps.pool, async (tx) => {
+    await requireFeature(tx, 'feature_meetings');
     const res = await tx.query(
       `INSERT INTO meetings (scheduled_for, link, notes, status)
        VALUES (($1::date + $2::time) AT TIME ZONE 'Asia/Dhaka', $3, $4, 'scheduled')
@@ -161,6 +163,7 @@ export async function createMeeting(deps: MeetingDeps, actor: MeetingActor, inpu
 /** Set or change the time, link and notes of a draft or scheduled meeting. */
 export async function scheduleMeeting(deps: MeetingDeps, actor: MeetingActor, id: string, input: MeetingSchedule): Promise<void> {
   await inTransaction(deps.pool, async (tx) => {
+    await requireFeature(tx, 'feature_meetings');
     await lockMeeting(tx, id, ['draft', 'scheduled']);
     await tx.query(
       `UPDATE meetings
@@ -182,6 +185,7 @@ export async function scheduleMeeting(deps: MeetingDeps, actor: MeetingActor, id
 
 export async function cancelMeeting(deps: MeetingDeps, actor: MeetingActor, id: string, reason?: string): Promise<void> {
   await inTransaction(deps.pool, async (tx) => {
+    await requireFeature(tx, 'feature_meetings');
     await lockMeeting(tx, id, ['draft', 'scheduled']);
     await tx.query(
       `UPDATE meetings SET status = 'cancelled',
@@ -232,6 +236,7 @@ export async function recordAttendance(
   input: MeetingAttendance,
 ): Promise<{ fines: Array<{ fine_id: string; member_id: string; amount_paisa: bigint }> }> {
   return inTransaction(deps.pool, async (tx) => {
+    await requireFeature(tx, 'feature_meetings');
     const meeting = await lockMeeting(tx, id, ['scheduled']);
     if (!meeting.scheduled_for || new Date(meeting.scheduled_for) > deps.clock.now()) {
       throw badRequest('meeting.not_started', 'Attendance can be marked only after the meeting has started');
@@ -312,6 +317,7 @@ export async function draftMonthlyMeeting(deps: MeetingDeps): Promise<{ created:
   if (day < Math.max(1, startDay - 5)) return { created: null };
   const month = today.slice(0, 7);
   return inTransaction(deps.pool, async (tx) => {
+    if (!(await enabled(tx, 'feature_meetings'))) return { created: null };
     // one draft per month even if two runs overlap
     await tx.query(`SELECT pg_advisory_xact_lock(hashtext('meeting-draft'))`);
     const exists = await tx.query(
@@ -334,6 +340,7 @@ export async function draftMonthlyMeeting(deps: MeetingDeps): Promise<{ created:
  * The dedupe label carries the meeting time, so a rescheduled meeting is reminded again.
  */
 export async function remindMeetings(deps: MeetingDeps & { notifications: NotificationDeps }): Promise<{ queued: number }> {
+  if (!(await enabled(deps.pool, 'feature_meetings'))) return { queued: 0 };
   const now = deps.clock.now();
   const res = await deps.pool.query(
     `SELECT ${MEETING_COLUMNS} FROM meetings m

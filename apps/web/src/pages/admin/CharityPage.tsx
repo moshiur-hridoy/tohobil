@@ -322,7 +322,7 @@ function SpendSheet({ open, onClose, levy }: { open: boolean; onClose: () => voi
   );
 }
 
-export function CharityPage() {
+export function CharityPage({ levyOnly = false }: { levyOnly?: boolean }) {
   const { t } = useTranslation();
   const { me } = useAuth();
   const isCashier = me?.roles.includes('cashier') ?? false;
@@ -330,9 +330,17 @@ export function CharityPage() {
   const [spending, setSpending] = useState(false);
 
   // From the start: the owner reads each fund as "what came in, what went out, what is left".
-  const statement = useQuery({ queryKey: ['charity-statement', 'all'], queryFn: () => api<CharityStatement>('/charity/statement') });
+  const statement = useQuery({ queryKey: ['charity-statement', 'all'], enabled: !levyOnly, queryFn: () => api<CharityStatement>('/charity/statement') });
   const levy = useQuery({ queryKey: ['levy'], queryFn: () => api<LevySummary>('/levy') });
   const expenses = useQuery({ queryKey: ['fund-expenses'], queryFn: () => api<FundExpenses>('/charity/expenses') });
+
+  if (levyOnly) return (
+    <>
+      <LevyFund query={levy} canAct={isCashier} onSpend={() => setSpending(true)} />
+      <FundExpensesCard query={expenses} isCashier={isCashier} />
+      <SpendSheet open={spending} onClose={() => setSpending(false)} levy={levy.data} />
+    </>
+  );
 
   return (
     <AdminPage>

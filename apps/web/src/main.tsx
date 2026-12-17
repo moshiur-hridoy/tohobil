@@ -11,6 +11,7 @@ import { i18n } from './lib/i18n';
 import { App } from './App';
 import { usePrivacy } from './lib/privacy';
 import { usePrivacyBlur } from './lib/privacyBlur';
+import { pruneSaved } from './lib/offline';
 import { AuthProvider } from './lib/auth';
 import { DemoBanner, IS_DEMO } from './demo/DemoUi';
 import { hideSplash } from './lib/splash';
@@ -18,12 +19,18 @@ import { watchStatusBar } from './lib/theme';
 import './styles/theme.css';
 import './styles/globals.css';
 
+void pruneSaved();
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
       retry: 1,
+      // Run even when the browser reports no network: the kept copy is read then (lib/offline.ts).
+      networkMode: 'always',
     },
+    // Never hold a payment or vote back to send it later: without a connection it fails at once.
+    mutations: { networkMode: 'always' },
   },
 });
 

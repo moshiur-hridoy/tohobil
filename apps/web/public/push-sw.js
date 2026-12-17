@@ -29,3 +29,8 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+// Retire Workbox's former API cache even on installs that never sign out.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete('api-cache-v1'));
+});

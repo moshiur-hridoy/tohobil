@@ -1,3 +1,4 @@
+import { useFeatures } from '../../lib/features';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useId, useState, type ReactNode } from 'react';
@@ -73,7 +74,9 @@ export function ProposalsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(params.get('id'));
   // A linked proposal may have ended already, so such a link starts on the tab that has everything.
   const [tab, setTab] = useState<Tab>(() => (params.get('id') ? 'all' : 'active'));
-  const asked = params.get('new');
+  const { enabled } = useFeatures();
+  const requested = params.get('new');
+  const asked = requested === 'charity_donation' && !enabled('feature_charity') ? null : requested;
   const preset = asked && (CREATE_TYPES as readonly string[]).includes(asked) ? (asked as ProposalType) : null;
   const [createOpen, setCreateOpen] = useState(preset !== null);
   const [createType, setCreateType] = useState<ProposalType>(preset ?? 'general');
@@ -233,6 +236,9 @@ const hasActions = (status: string) => status === 'draft' || status === 'open' |
 
 /** What the cashier and the auditor can do next, by status: the same buttons on a card and in the drawer. */
 function ProposalActions({ p, onDone }: { p: Pick<ProposalListRow, 'id' | 'type' | 'status' | 'can_close_early'>; onDone: () => void }) {
+  const { enabled } = useFeatures();
+  if (p.type === 'charity_donation' && !enabled('feature_charity')) return null;
+
   return (
     <>
       {p.status === 'draft' && <OpenButton id={p.id} onDone={onDone} />}
@@ -548,6 +554,7 @@ export function CreateProposalForm({
   const [title, setTitle] = useState('');
   const [clauseRef, setClauseRef] = useState('');
   const policyClause = usePolicyClause(type);
+  const { enabled } = useFeatures();
   const fresh = (): FormState => ({ ...emptyForm(), values: { ...initialValues } });
   const [form, setForm] = useState<FormState>(fresh);
   const [busy, setBusy] = useState(false);
@@ -559,6 +566,7 @@ export function CreateProposalForm({
     onTypeChange(next);
   };
 
+  if (type === 'charity_donation' && !enabled('feature_charity')) return <p>{t('errors.feature.disabled')}</p>;
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -606,7 +614,7 @@ export function CreateProposalForm({
           <label className="field-label">
             {t('proposalsPage.type')}
             <select className="field mt-1 w-full" value={type} onChange={(e) => changeType(e.target.value as ProposalType)}>
-              {CREATE_TYPES.map((s) => (
+              {CREATE_TYPES.filter((s) => s !== 'charity_donation' || enabled('feature_charity')).map((s) => (
                 <option key={s} value={s}>{t(`proposalType.${s}`)}</option>
               ))}
             </select>

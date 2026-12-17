@@ -1,3 +1,4 @@
+import { useConnection } from '../../../lib/offline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ export interface EntryPrefill {
  */
 export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; onClose: () => void; prefill: EntryPrefill | null; onDone: () => void }) {
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const qc = useQueryClient();
   const members = useQuery({ queryKey: ['members'], queryFn: () => api<{ items: MemberRow[] }>('/members') });
   const [memberId, setMemberId] = useState('');
@@ -199,7 +201,8 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
 
   const field = 'field w-full';
   return (
-    <ConfirmSheet open={open} onClose={onClose} title={t('paymentsPage.entryTitle')} confirmLabel={t('paymentsPage.entryRecord')} canConfirm={valid} onConfirm={submit}>
+    <ConfirmSheet open={open} onClose={onClose} title={t('paymentsPage.entryTitle')} confirmLabel={t('paymentsPage.entryRecord')} canConfirm={valid && !offline} onConfirm={submit}>
+      {offline && <p className="text-warn">{t('offline.noSend')}</p>}
       <label className="field-label">
         {t('paymentsPage.entryMember')}
         <select className={field} value={memberId} onChange={(e) => setMemberId(e.target.value)}>

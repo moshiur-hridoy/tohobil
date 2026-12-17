@@ -1,3 +1,4 @@
+import { useFeatures } from '../../lib/features';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -52,8 +53,9 @@ export function HomePage() {
     queryFn: () => api<{ items: ProposalSummary[]; next_cursor: string | null }>('/proposals?limit=200'),
   });
   const openVotes = proposals.data?.items.filter((p) => p.status === 'open') ?? [];
-  const meeting = useQuery({ queryKey: ['meetings', 'next'], queryFn: () => api<{ meeting: MeetingRow | null }>('/meetings/next') });
-  const nextMeeting = meeting.data?.meeting;
+  const { enabled } = useFeatures();
+  const meeting = useQuery({ enabled: enabled('feature_meetings'), queryKey: ['meetings', 'next'], queryFn: () => api<{ meeting: MeetingRow | null }>('/meetings/next') });
+  const nextMeeting = enabled('feature_meetings') ? meeting.data?.meeting : null;
   // The auditor decides value updates and reversals; without a computer this card is the way in.
   const isAuditor = !!me?.roles.includes('auditor');
   const isCashier = !!me?.roles.includes('cashier');
@@ -179,6 +181,7 @@ export function HomePage() {
           {myCredit !== null && myCredit > 0n && <p className="text-xs font-semibold text-accent">{t('home.capitalAdvance', { amount: taka(myCredit) })}</p>}
         </div>
         {/* Charity balance (18.2): fines and riba are donated at year end, never fund income */}
+        {enabled('feature_charity') && (
         <div className="col-span-2 rounded-lg border border-border bg-card px-3.5 py-3">
           <div className="flex items-center gap-3">
             <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
@@ -191,7 +194,7 @@ export function HomePage() {
               {t('home.charityCashNote', { cash: taka(cashSplit.cash - cashSplit.charity), charity: taka(cashSplit.charity), total: taka(cashSplit.cash) })}
             </p>
           )}
-        </div>
+        </div>)}
       </section>
 
       {isAuditor && waitingApprovals > 0 && (
@@ -448,10 +451,12 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                     {/* Under the name, so the months-ahead chip never cuts it short: what is owed comes first (owner). */}
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">
                       {owed !== undefined && owed > 0n && <span className="text-xs font-semibold text-bad">{t('home.totalOwed', { amount: taka(owed) })}</span>}
+                      {cell?.status === 'partial' && <span className="text-xs font-semibold text-warn">{t('home.partPaid', { amount: taka(cell.paid_paisa) })}</span>}
                       <AheadBadge months={m.ahead_months} />
                     </div>
                   </div>
-                  <StatusPill status={cell?.pending && !settled ? 'pending' : cell?.advance ? 'advance' : (cell?.status ?? 'unpaid')} />
+                  {/* The month's own state only: paid ahead is said once, by the chip under the name (ASSUMPTIONS 153). */}
+                  <StatusPill status={cell?.pending && !settled ? 'pending' : (cell?.status ?? 'unpaid')} />
                 </li>
               );
             })}

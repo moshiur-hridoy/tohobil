@@ -12,6 +12,7 @@ import { Empty, LoadError } from '../../components/StateViews';
 import { StatusPill } from '../../components/StatusPill';
 import { api } from '../../lib/api';
 import { uuid } from '../../lib/uuid';
+import { useConnection } from '../../lib/offline';
 import { useAuth } from '../../lib/auth';
 import { dayToIso, fmtDate, fmtInstant, fmtPeriod, todayDhaka } from '../../lib/dates';
 import { paisaToDecimal, parseAmountInput, taka, takaExact } from '../../lib/money';
@@ -32,6 +33,7 @@ function useInstructions() {
 }
 
 export function PayPage() {
+  const { offline } = useConnection();
   const { t } = useTranslation();
   const { me } = useAuth();
   const qc = useQueryClient();
@@ -78,10 +80,17 @@ export function PayPage() {
       />
       <HowToPaySheet open={howTo} onClose={() => setHowTo(false)} />
       <div className="flex flex-col gap-3 px-4 pb-4 pt-2">
-        {dues.error ? (
+        {offline && !pending.data ? (
+          <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-card">
+            <p className="text-sm text-warn">{t('offline.noSend')}</p>
+            <button type="button" disabled className="btn btn-primary btn-lg w-full">{t('pay.send')}</button>
+          </div>
+        ) : dues.error ? (
           <LoadError error={dues.error} onRetry={() => void dues.refetch()} />
         ) : fines.error ? (
           <LoadError error={fines.error} onRetry={() => void fines.refetch()} />
+        ) : pending.error && !pending.data ? (
+          <LoadError error={pending.error} onRetry={() => void pending.refetch()} />
         ) : !dues.data || !fines.data || !detail.data || !pending.data ? (
           <div className="rounded-lg border border-border bg-card p-4"><ListSkeleton rows={3} /></div>
         ) : (
@@ -309,8 +318,10 @@ function SendMoneyForm({
     noteText,
   ].filter(Boolean).join('\n').slice(0, 500);
   const readOnly = !!me?.read_only;
+  const { offline } = useConnection();
 
   const review = () => {
+    if (offline) return;
     setDone(false);
     if (!paisa) return setInvalid(t(amountMode ? 'pay.invalidAmount' : 'pay.pickSomething'));
     if (date > todayDhaka()) return setInvalid(t('pay.invalidDate'));
@@ -516,7 +527,7 @@ function SendMoneyForm({
       {invalid && <p role="alert" className="px-1 text-bad">{invalid}</p>}
       {done && <p role="status" className="rounded-lg bg-ok-bg p-3 text-ok">{t('pay.sent')}</p>}
 
-      <button type="submit" disabled={readOnly} className="btn btn-primary btn-lg w-full">
+      <button type="submit" disabled={readOnly || offline} className="btn btn-primary btn-lg w-full">
         {t('pay.send')}
         {total > 0n && <span>· {takaExact(total)}</span>}
       </button>
@@ -534,7 +545,7 @@ function SendMoneyForm({
         </Dialog.Portal>
       </Dialog.Root>
 
-      <ConfirmSheet open={sheet} onClose={() => setSheet(false)} title={t('pay.reviewTitle')} confirmLabel={t('pay.send')} onConfirm={send}>
+      <ConfirmSheet open={sheet && !offline} onClose={() => setSheet(false)} title={t('pay.reviewTitle')} confirmLabel={t('pay.send')} onConfirm={send}>
         <SheetRow label={t('payment.amount')} value={paisa ? takaExact(paisa) : ''} strong />
         {sentPaisa && <SheetRow label={t('pay.bkashSent')} value={takaExact(sentPaisa)} />}
         {sentPaisa && <SheetRow label={t('pay.bkashCharge', { rate: takaExact(BKASH_CHARGE_PER_THOUSAND) })} value={`−${takaExact(charge)}`} />}

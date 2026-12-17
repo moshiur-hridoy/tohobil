@@ -134,3 +134,43 @@ describe('settings routes', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('fund switches', () => {
+  dbIt('guards the fund, preserves core routes and audits changes', async () => {
+    for (const [name, path] of Object.entries({
+      meetings: '/meetings', rent: '/rent/streams', charity: '/charity/donations', telegram: '/telegram',
+    })) {
+      const key = 'feature_' + name;
+      const change = (value: boolean) => call('PATCH', '/settings', s.M01.access_token, { key, value });
+      expect((await call('PATCH', '/settings', s.M02.access_token, { key, value: false })).statusCode).toBe(403);
+      expect((await change(false)).statusCode).toBe(200);
+      expect((await call('GET', path, s.M01.access_token)).json().code).toBe('feature.disabled');
+      expect((await call('GET', '/me', s.M02.access_token)).json().features[key]).toBe(false);
+      const audit = await q("SELECT before, after FROM audit_log WHERE action='settings.update' AND entity_id=$1 ORDER BY id DESC LIMIT 1", [key]);
+      expect(audit[0]).toMatchObject({ before: true, after: false });
+      expect((await change(true)).statusCode).toBe(200);
+      expect((await call('GET', path, s.M01.access_token)).statusCode).toBe(200);
+    }
+    expect((await call('PATCH', '/settings', s.M01.access_token, { key: 'feature_payments', value: false })).statusCode).toBe(400);
+  });
+
+  dbIt('preserves a draft meeting and refuses to disable meetings', async () => {
+    await q("INSERT INTO meetings (status) VALUES ('draft')");
+    const res = await call('PATCH', '/settings', s.M01.access_token, { key: 'feature_meetings', value: false });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().code).toBe('feature.pending');
+    expect((await call('GET', '/meetings', s.M02.access_token)).statusCode).toBe(200);
+  });
+});
+
+dbIt('blocks disabling rent even for a partially paid month', async () => {
+  await q(`WITH stream AS (
+    INSERT INTO rent_streams (name, monthly_amount_paisa, due_day, active_from)
+    VALUES ('Test shop', 10000, 5, '2026-01-01') RETURNING id
+  )
+  INSERT INTO rent_expected (stream_id, period, amount_paisa, received_paisa, due_date)
+  SELECT id, '2026-01', 10000, 5000, '2026-01-05' FROM stream`);
+  const res = await call('PATCH', '/settings', s.M01.access_token, { key: 'feature_rent', value: false });
+  expect(res.statusCode).toBe(409);
+  expect(res.json().code).toBe('feature.pending');
+});

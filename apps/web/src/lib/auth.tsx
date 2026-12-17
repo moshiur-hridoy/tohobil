@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { FeatureKey } from '@barakah/shared';
 import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, setAccessToken, setRefresher } from './api';
+import { clearSaved, setCacheOwner, showSaved, onReconnect, readSaved, SLOW_AFTER_MS } from './offline';
 import { isTransientError, retryTransient } from './session';
 import { deviceLabel } from './device';
 import { uuid } from './uuid';
 
 export interface Me {
+  features?: Partial<Record<FeatureKey, boolean>>;
   id: string;
   member_id: string;
   member_code: string;
@@ -51,6 +55,9 @@ function write(key: string, value: string | null): void {
     // Private mode: the session simply will not survive a reload.
   }
 }
+
+setCacheOwner(read(KEYS.device));
+let sessionVersion = 0;
 
 function installId(): string {
   let id = read(KEYS.install);
@@ -103,12 +110,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [memberRef, setMemberRef] = useState<string | null>(() => read(KEYS.ref));
   const [deviceId, setDeviceId] = useState<string | null>(() => read(KEYS.device));
 
+  const queryClient = useQueryClient();
+
   const loadMe = useCallback(async () => {
-    setMe(await api<Me>('/me'));
+    const version = sessionVersion;
+    const profile = await api<Me>('/me');
+    if (sessionVersion !== version) return;
+    setMe(profile);
     setStatus('authenticated');
   }, []);
 
   const applySession = useCallback((s: Session) => {
+    setCacheOwner(s.device_id);
     setAccessToken(s.access_token);
     write(KEYS.refresh, s.refresh_token);
     write(KEYS.device, s.device_id);
@@ -116,11 +129,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearSession = useCallback(() => {
+    sessionVersion++;
+    setCacheOwner(null);
     setAccessToken(null);
     write(KEYS.refresh, null);
     setMe(null);
     setStatus('anonymous');
-  }, []);
+    // Nothing of this member stays behind for whoever uses the device next.
+    queryClient.clear();
+    void clearSaved();
+  }, [queryClient]);
 
   const refreshOutcome = useCallback((): Promise<RefreshOutcome> => {
     // Single flight: the refresh token rotates on every use and a replayed one revokes the device.
@@ -136,32 +154,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const device_id = read(KEYS.device);
       if (!refresh_token || !device_id) return 'rejected';
       try {
-        applySession(
-          await api<Session>('/auth/refresh', {
-            method: 'POST',
-            auth: false,
-            body: { refresh_token, device_id },
-          }),
-        );
+        const session = await api<Session>('/auth/refresh', {
+          method: 'POST',
+          auth: false,
+          body: { refresh_token, device_id },
+        });
+        if (refresh_token !== read(KEYS.refresh)) return 'rejected';
+        applySession(session);
         return 'ok';
       } catch (err) {
         // A rate limit, a server error or no network says nothing about the token: keep it, or a
         // hiccup would send the member back to the PIN screen. Only a rejection drops it (a revoked
         // device must not keep a stale token around: the login screen explains what to do).
+        if (refresh_token !== read(KEYS.refresh)) return 'rejected';
         if (isTransientError(err)) throw err;
-        write(KEYS.refresh, null);
+        clearSession();
         return 'rejected';
       }
     }
-  }, [applySession]);
+  }, [applySession, clearSession]);
 
-  /** For the API client's refresh-and-retry: any failure just means "not refreshed". */
+  // Propagate transient failures so a read can still use its saved answer.
   const refreshSession = useCallback(
     (): Promise<boolean> =>
-      refreshOutcome().then(
-        (outcome) => outcome === 'ok',
-        () => false,
-      ),
+      refreshOutcome().then((outcome) => outcome === 'ok'),
     [refreshOutcome],
   );
 
@@ -173,34 +189,87 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // a few times; if the server still cannot be reached the member sees a retry screen, not a logout.
   useEffect(() => {
     setRefresher(refreshSession);
+    const version = sessionVersion;
     let cancelled = false;
     setStatus('loading');
     void (async () => {
+      // With a kept copy the app opens at once on it when the server is unreachable or very slow;
+      // the refresh itself is never cut short, or the rotated token could be lost.
+      const cached = read(KEYS.refresh) ? await readSaved<Me>('/me') : null;
+      if (cancelled || version !== sessionVersion) return;
+      const saved = cached && cached.body.device_id === read(KEYS.device) ? cached : null;
+      const openSaved = () => {
+        if (cancelled || version !== sessionVersion || !saved) return;
+        showSaved('/me', saved.at);
+        setMe(saved.body);
+        setStatus('authenticated');
+      };
+      const slow = saved ? setTimeout(openSaved, SLOW_AFTER_MS) : undefined;
       try {
-        if ((await retryTransient(refreshOutcome)) === 'ok') {
+        if ((await (saved ? refreshOutcome() : retryTransient(refreshOutcome))) === 'ok') {
           // Only /me is retried here: refreshing again would spend another rotation for nothing.
           const profile = await retryTransient(() => api<Me>('/me'));
-          if (cancelled) return;
+          if (cancelled || version !== sessionVersion) return;
           setMe(profile);
           setStatus('authenticated');
           return;
         }
-        if (!cancelled) setStatus('anonymous');
+        if (!cancelled && version === sessionVersion) clearSession();
       } catch (err) {
-        if (cancelled) return;
-        if (isTransientError(err)) {
+        if (cancelled || version !== sessionVersion) return;
+        if (!isTransientError(err)) clearSession();
+        else if (saved) openSaved();
+        else {
           setBootError(err);
           setStatus('unavailable');
-        } else {
-          setStatus('anonymous');
         }
+      } finally {
+        clearTimeout(slow);
       }
     })();
     return () => {
       cancelled = true;
       setRefresher(null);
     };
-  }, [refreshSession, refreshOutcome, bootAttempt]);
+  }, [refreshSession, refreshOutcome, bootAttempt, clearSession]);
+
+  // A different tab can sign out or change members. Discard this tab's in-memory
+  // session without deleting the new member's storage or interrupting refresh.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if ((event.key === KEYS.device && event.newValue !== deviceId) ||
+          (event.key === KEYS.refresh && event.newValue === null) || event.key === null) {
+        sessionVersion++;
+        setAccessToken(null);
+        setCacheOwner(null);
+        queryClient.clear();
+        setMe(null);
+        setDeviceId(read(KEYS.device));
+        setMemberRef(read(KEYS.ref));
+        setStatus('anonymous');
+      }
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [deviceId, queryClient]);
+
+  // Back online: the profile on screen may be the kept one.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    return onReconnect(() => void loadMe().catch(() => undefined));
+  }, [status, loadMe]);
+
+  // Pick up switches changed by another cashier session.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    const update = () => void loadMe().catch(() => undefined);
+    const timer = window.setInterval(update, 60_000);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, [status, loadMe]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -226,6 +295,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         });
         applySession(session);
+        sessionVersion++;
+        queryClient.clear();
+        await clearSaved();
         write(KEYS.ref, member_ref.trim().toUpperCase());
         setMemberRef(member_ref.trim().toUpperCase());
         await loadMe();
@@ -251,12 +323,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
           }),
         );
+        sessionVersion++;
+        queryClient.clear();
+        await clearSaved();
         write(KEYS.ref, member_ref);
         setMemberRef(member_ref);
         await loadMe();
       },
       async logout() {
-        await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
+        void api('/auth/logout', { method: 'POST' }).catch(() => undefined);
         clearSession();
       },
       forgetDevice() {
@@ -268,7 +343,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       refreshMe: loadMe,
     }),
-    [status, me, bootError, retryBoot, memberRef, deviceId, applySession, clearSession, loadMe],
+    [status, me, bootError, retryBoot, memberRef, deviceId, applySession, clearSession, loadMe, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

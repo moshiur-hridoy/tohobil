@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type pg from 'pg';
@@ -15,11 +16,12 @@ export function charityRoutes(deps: CharityRouteDeps, guards: Guards) {
 
   return async function register(instance: FastifyInstance): Promise<void> {
     const app = instance.withTypeProvider<ZodTypeProvider>();
+    const checkCharity = async () => requireFeature(deps.pool, 'feature_charity');
     const { authenticate, requireRole } = guards;
 
     app.get(
       '/charity/donations',
-      { preValidation: [authenticate], schema: { querystring: charityQuerySchema } },
+      { preValidation: [authenticate], preHandler: checkCharity, schema: { querystring: charityQuerySchema } },
       async (req) => {
         const out = await listCharityDonations(serviceDeps.pool, req.query.from, req.query.to);
         return out;
@@ -28,7 +30,7 @@ export function charityRoutes(deps: CharityRouteDeps, guards: Guards) {
 
     app.get(
       '/charity/statement',
-      { preValidation: [authenticate, requireRole('cashier', 'auditor')], schema: { querystring: charityStatementQuerySchema } },
+      { preValidation: [authenticate, requireRole('cashier', 'auditor')], preHandler: checkCharity, schema: { querystring: charityStatementQuerySchema } },
       async (req) => charityStatement(serviceDeps.pool, req.query.year),
     );
 

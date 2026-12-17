@@ -21,7 +21,7 @@ const EXPECTED: ReadonlyArray<
   ['expense', 'member', 'majority', '4.1', false],
   ['member_qard', 'member', 'majority', '6.3', false],
   ['settlement', 'member', 'majority', '5.1', false],
-  ['suspension', 'member', 'majority', '2.4', false],
+  ['suspension', 'member', 'unanimous', '2.4', false],
   ['member_deceased', 'member', 'majority', '8', false],
   ['asset_cost_levy', 'member', 'majority', '6.2', false],
   ['special_contribution', 'member', 'unanimous', '1.4', false],

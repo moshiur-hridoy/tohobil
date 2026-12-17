@@ -155,7 +155,7 @@ Legend: `[x]` done, `[ ]` to do.
 ---
 
 ## Planned, not built
-See `docs/BACKLOG.md`: hard and easy approval modes; member correction requests; more shares for an existing member. Build only when the owner asks.
+See `docs/BACKLOG.md`: hard and easy approval modes; member correction requests; more shares for an existing member; switching unused features off. Build only when the owner asks.
 
 ---
 

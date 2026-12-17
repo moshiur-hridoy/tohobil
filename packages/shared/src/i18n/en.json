@@ -49,6 +49,7 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "totalOwed": "Owes {{amount}} in total",
+    "partPaid": "Paid {{amount}}",
     "groupOwed": "Owed by everyone",
     "noDuesInMonth": "No one had a due this month.",
     "duesNotYetCreated": "This month's dues are not created yet. Money paid in advance is kept as credit and goes to them once they are.",
@@ -354,7 +355,19 @@
     "note": "Note",
     "objection": "Objection"
   },
+  "features": {
+    "title": "Fund features",
+    "hint": "Applies to everyone. Finish pending work first. Fines and exit charges still go to charity.",
+    "feature_meetings": "Meetings",
+    "feature_charity": "Charity donations",
+    "feature_rent": "Shop rent",
+    "feature_telegram": "Telegram"
+  },
   "errors": {
+    "feature": {
+      "disabled": "This feature is turned off for the fund.",
+      "pending": "Finish pending work before turning this off. Check unpaid rent, unfinished meetings, donation proposals or an active Telegram link code."
+    },
     "generic": "Something went wrong. Please try again.",
     "network": "No internet connection.",
     "server": {
@@ -583,6 +596,11 @@
       "open_objections": "This month has open objections; resolve them first.",
       "already_locked": "This month is already locked."
     }
+  },
+  "offline": {
+    "title": "Offline: no connection to the server",
+    "savedAt": "Showing what was saved on {{when}}.",
+    "noSend": "Payments and votes cannot be sent now."
   },
   "common": {
     "pickDate": "Pick a date",

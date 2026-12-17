@@ -12,6 +12,7 @@ import { VoteCountdown, closesAtText } from '../../components/VoteCountdown';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useTimeLeft } from '../../lib/countdown';
+import { useConnection } from '../../lib/offline';
 import type { ProposalDetail } from '../../lib/types';
 import { formatCount, localDigits } from '../../lib/format';
 import { choiceTone } from '../../lib/voteTone';
@@ -40,6 +41,7 @@ export function VoteDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useAuth();
   const qc = useQueryClient();
+  const { offline } = useConnection();
 
   const proposal = useQuery({
     queryKey: ['proposal', id],
@@ -78,7 +80,7 @@ export function VoteDetailPage() {
   const isOpen = d?.status === 'open';
   const isSubject = !!d?.subject_member_id && me?.member_id === d.subject_member_id;
   const myVote = d?.votes.find((v) => v.member_id === me?.member_id);
-  const canVote = isOpen && !timeUp && !isSubject && !vote.isPending;
+  const canVote = isOpen && !timeUp && !isSubject && !vote.isPending && !offline;
 
   if (proposal.error) {
     return (

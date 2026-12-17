@@ -1,13 +1,15 @@
+import { checkPending } from '../settings/features';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type pg from 'pg';
-import { settingsUpdateSchema, settingReadWhitelist } from '@barakah/shared';
+import { type Clock, settingsUpdateSchema, settingReadWhitelist } from '@barakah/shared';
 import { requireAuth, type Guards } from '../auth/guards';
 import { inTransaction } from '../lib/tx';
 import { audit } from '../lib/audit';
 
 export interface SettingsRouteDeps {
   pool: pg.Pool;
+  clock: Clock;
 }
 
 /** Settings writes: cashier-only, step-up protected, audited (Phase 3, slice 1). */
@@ -42,6 +44,7 @@ export function settingsRoutes(deps: SettingsRouteDeps, guards: Guards) {
             `SELECT value FROM settings WHERE key = $1 FOR UPDATE`,
             [key],
           );
+          if (value === false) await checkPending(db, key, deps.clock);
           const old = existing.rows[0]?.value ?? null;
 
           await db.query(

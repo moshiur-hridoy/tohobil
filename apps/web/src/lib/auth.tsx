@@ -193,6 +193,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     setStatus('loading');
     void (async () => {
+      // The refresh goes out before anything else is awaited. A reload while it is on its way loses
+      // the rotated token and signs the member out, so it must not start late.
+      let first: Promise<RefreshOutcome> | null = refreshOutcome();
+      first.catch(() => undefined);
+      const refresh = () => {
+        const attempt = first ?? refreshOutcome();
+        first = null;
+        return attempt;
+      };
       // With a kept copy the app opens at once on it when the server is unreachable or very slow;
       // the refresh itself is never cut short, or the rotated token could be lost.
       const cached = read(KEYS.refresh) ? await readSaved<Me>('/me') : null;
@@ -206,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
       const slow = saved ? setTimeout(openSaved, SLOW_AFTER_MS) : undefined;
       try {
-        if ((await (saved ? refreshOutcome() : retryTransient(refreshOutcome))) === 'ok') {
+        if ((await (saved ? refresh() : retryTransient(refresh))) === 'ok') {
           // Only /me is retried here: refreshing again would spend another rotation for nothing.
           const profile = await retryTransient(() => api<Me>('/me'));
           if (cancelled || version !== sessionVersion) return;

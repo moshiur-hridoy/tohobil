@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { markOffline, beginRetry, onReconnect, useConnection } from '../lib/offline';
 
 const REFETCH_GAP_MS = 60_000;
+const RETRY_EVERY_MS = 30_000;
 let refetchedAt = 0;
 
 /** Stays at the top while the server cannot be reached, so old figures are not taken for current ones. */
@@ -40,6 +41,16 @@ export function OfflineBanner() {
       stop();
     };
   }, [qc, retry]);
+
+  // A server that comes back sends no event like 'online', and pages that are closed are never read
+  // again by themselves, so keep trying while the banner is up.
+  useEffect(() => {
+    if (!offline) return;
+    const timer = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') retry();
+    }, RETRY_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [offline, retry]);
 
   if (!offline) return null;
   const iso = savedAt === null ? null : new Date(savedAt).toISOString();

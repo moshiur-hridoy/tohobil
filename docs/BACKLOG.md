@@ -91,7 +91,7 @@ Open decisions:
 
 ## 5. Switch whole features off for the fund (settings)
 
-**Built** (ASSUMPTIONS 156). Cashier Settings controls meetings, charity donations, shop rent and
+**Built** (ASSUMPTIONS 161). Cashier Settings controls meetings, charity donations, shop rent and
 Telegram for everyone. All four start on. Changes are audited, pending work blocks disabling, and
 history is retained. Members, payments, ledger, voting, constitution and backups stay available.
 Fine and settlement accounting continues. Levy and expense controls remain under Obligations when

@@ -251,6 +251,8 @@ function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean
   const split = nav ? fundSplit(nav) : null;
   const cashBar = split && split.ownCash > 0n ? split.ownCash : 0n;
   const investedBar = split && split.invested > 0n ? split.invested : 0n;
+  const investGain = split && split.cost !== null && split.cost > 0n ? split.invested - split.cost : null;
+  const investPercent = investGain !== null && split?.cost ? profitPercent(investGain, split.cost) : null;
   const less = split
     ? ([
         ['home.split.lessLevy', split.levy],
@@ -285,10 +287,25 @@ function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean
                 </dd>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            {split.cost !== null && split.cost > 0n && (
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full border-2 border-accent" aria-hidden="true" />
+                <dt className="flex-1 text-muted">{t('home.split.costInvested')}</dt>
+                <dd className="font-semibold">{taka(split.cost)}</dd>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-2">
               <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
               <dt className="flex-1 text-muted">{t('home.split.invested')}</dt>
               <dd className="font-semibold">{taka(split.invested)}</dd>
+              {/* Gain or loss against what was put in, written like the one on "my share" below. */}
+              {investGain !== null && investGain !== 0n && (
+                <dd className={`mt-0.5 w-full text-right text-xs font-semibold ${investGain > 0n ? 'text-ok' : 'text-bad'}`}>
+                  {investGain > 0n ? '+' : '−'}
+                  {taka(investGain > 0n ? investGain : -investGain)}
+                  {investPercent && ` (${investGain > 0n ? '+' : '−'}${investPercent})`}
+                </dd>
+              )}
             </div>
           </dl>
         </>
@@ -455,7 +472,7 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                       <AheadBadge months={m.ahead_months} />
                     </div>
                   </div>
-                  {/* The month's own state only: paid ahead is said once, by the chip under the name (ASSUMPTIONS 153). */}
+                  {/* The month's own state only: paid ahead is said once, by the chip under the name (ASSUMPTIONS 158). */}
                   <StatusPill status={cell?.pending && !settled ? 'pending' : (cell?.status ?? 'unpaid')} />
                 </li>
               );

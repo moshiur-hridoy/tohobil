@@ -19,6 +19,7 @@ export function navRoutes(deps: NavDeps, guards: Guards) {
           id: a.id,
           name: a.name,
           status: a.status,
+          cost_paisa: a.cost_paisa.toString(),
           valuation_paisa: a.valuation_paisa.toString(),
           value_as_of: a.value_as_of,
         })),

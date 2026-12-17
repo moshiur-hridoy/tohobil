@@ -139,6 +139,11 @@ async function sendWithRefresh(path: string, opts: RequestOptions): Promise<Resp
 }
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+  // Every upload goes through here: pictures are made smaller first, once, before any retry.
+  if (typeof FormData !== 'undefined' && opts.body instanceof FormData) {
+    const { shrinkForm } = await import('./shrinkImage');
+    opts = { ...opts, body: await shrinkForm(opts.body) };
+  }
   const load = async () => {
     const offline = getConnection().offline;
     const write = (opts.method ?? 'GET') !== 'GET';

@@ -13,6 +13,7 @@ import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
 import { PushPrompt } from '../components/PushPrompt';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 import { OwnerConflictBanner } from '../components/OwnerConflictBanner';
 import { Wordmark } from '../components/Logo';
 import { PrivacyToggle } from '../components/PrivacyToggle';
@@ -159,6 +160,7 @@ function labelForRoute(to: AdminRoute): string {
 
 export function CashierLayout() {
   const { t } = useTranslation();
+  const refreshData = useRefreshData();
   const [hidden] = useHiddenNav();
   const { visible } = useFeatures();
   // Votes still running, shown as a count beside "Proposals" so nobody has to open the page to find out.
@@ -275,9 +277,11 @@ export function CashierLayout() {
         <OfflineBanner />
         <OwnerConflictBanner />
         <PushPrompt />
-        <div className="p-4 lg:p-6">
-          <Outlet />
-        </div>
+        <PullToRefresh onRefresh={refreshData}>
+          <div className="p-4 lg:p-6">
+            <Outlet />
+          </div>
+        </PullToRefresh>
       </main>
     </div>
   );

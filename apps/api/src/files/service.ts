@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { ReadStream } from 'node:fs';
 import type pg from 'pg';
-import { FILE_MAX_BYTES, type Clock } from '@barakah/shared';
+import { FILE_MAX_BYTES, type Clock, type FileMime } from '@barakah/shared';
 import type { AuthUser } from '../auth/service';
 import { audit } from '../lib/audit';
 import { AppError, badRequest, forbidden, notFound } from '../lib/errors';
@@ -75,11 +75,13 @@ export async function uploadFile(
   }
 
   let stored = bytes;
+  let storedMime: FileMime = mime;
   let width: number | null = null;
   let height: number | null = null;
   if (mime !== 'application/pdf') {
     const image = await processImage(bytes, mime);
     stored = image.data;
+    storedMime = image.mime;
     width = image.width;
     height = image.height;
   }
@@ -88,15 +90,17 @@ export async function uploadFile(
   const sha256 = createHash('sha256').update(stored).digest('hex');
   const relative = FileStore.relativePath(sha256);
   await deps.store.write(relative, stored);
-  if (isImage(mime))
+  if (isImage(storedMime))
     await deps.store.write(FileStore.thumbnailPath(relative), await makeThumbnail(stored));
 
-  const originalName = sanitizeFileName(input.originalName);
+  // A PNG is stored as WebP: the name follows, so a download opens with the right program.
+  const sanitized = sanitizeFileName(input.originalName);
+  const originalName = sanitized && storedMime !== mime ? sanitized.replace(/\.png$/i, '.webp') : sanitized;
   return inTransaction(deps.pool, async (tx) => {
     const res = await tx.query(
       `INSERT INTO files (sha256, mime, size_bytes, path, original_name, created_by)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`,
-      [sha256, mime, stored.length, relative, originalName, user.id],
+      [sha256, storedMime, stored.length, relative, originalName, user.id],
     );
     const row = res.rows[0] as { id: string; created_at: Date };
     await audit(tx, {
@@ -104,14 +108,14 @@ export async function uploadFile(
       action: 'file.upload',
       entityType: 'file',
       entityId: row.id,
-      after: { sha256, mime, size_bytes: String(stored.length), original_name: originalName },
+      after: { sha256, mime: storedMime, size_bytes: String(stored.length), original_name: originalName },
       ip: ctx.ip,
       deviceId: user.device_id,
     });
     return {
       id: row.id,
       sha256,
-      mime,
+      mime: storedMime,
       size_bytes: String(stored.length),
       original_name: originalName,
       width,

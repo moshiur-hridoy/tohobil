@@ -8,8 +8,11 @@ sharp.concurrency(1);
 
 /** Refuse images that would need more memory than this to decode (decompression bombs). */
 const MAX_INPUT_PIXELS = 50_000_000;
-/** Proofs are screenshots and photos; nothing needs more than this on either side. */
-const MAX_SIDE = 4096;
+/**
+ * Proofs are screenshots and photos of receipts: at this size every line of a receipt still reads
+ * clearly, and a phone photo is a tenth of what it was (docs/ASSUMPTIONS.md 157).
+ */
+export const MAX_SIDE = 2048;
 
 /**
  * Decide the file type from its own bytes. The browser's `Content-Type` and the file name are
@@ -41,6 +44,8 @@ export const isImage = (mime: string): boolean => mime.startsWith('image/');
 
 export interface ProcessedImage {
   data: Buffer;
+  /** What was stored: a PNG becomes WebP, JPEG and WebP keep their type. */
+  mime: 'image/jpeg' | 'image/webp';
   width: number;
   height: number;
 }
@@ -52,6 +57,8 @@ const corrupt = () =>
  * Re-encode an image. This is what strips EXIF (GPS position, camera, owner name) and every other
  * embedded metadata block: sharp writes none unless asked to. The EXIF orientation is applied
  * first so a phone photo still looks upright after the tag is gone. Large images are scaled down.
+ * A PNG (a phone screenshot, usually 1 to 3 MB) is stored as WebP: it keeps transparency and the text
+ * stays sharp at a fraction of the size.
  */
 export async function processImage(
   input: Buffer,
@@ -61,14 +68,10 @@ export async function processImage(
     const pipeline = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' })
       .rotate()
       .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true });
-    const encoded =
-      mime === 'image/jpeg'
-        ? pipeline.jpeg({ quality: 85, mozjpeg: true })
-        : mime === 'image/png'
-          ? pipeline.png({ compressionLevel: 9 })
-          : pipeline.webp({ quality: 85 });
+    const out = mime === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const encoded = out === 'image/jpeg' ? pipeline.jpeg({ quality: 85, mozjpeg: true }) : pipeline.webp({ quality: 85 });
     const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
-    return { data, width: info.width, height: info.height };
+    return { data, mime: out, width: info.width, height: info.height };
   } catch {
     throw corrupt();
   }

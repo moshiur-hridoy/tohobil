@@ -9,6 +9,7 @@ import type { ProposalSummary } from '../lib/types';
 import { Avatar, useMyPhoto } from '../components/MemberPhoto';
 import { PushPrompt } from '../components/PushPrompt';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 
 const TABS = [
   {
@@ -35,6 +36,7 @@ const TABS = [
 
 export function MemberLayout() {
   const { t } = useTranslation();
+  const refreshData = useRefreshData();
   const { me } = useAuth();
   useSyncPush(!!me);
   // Same query as the Votes page and Home, so it shares their cache; the tab shows how many votes are open.
@@ -96,7 +98,9 @@ export function MemberLayout() {
       <main className="min-w-0 flex-1 pb-28">
         <OfflineBanner />
         <PushPrompt />
-        <Outlet />
+        <PullToRefresh onRefresh={refreshData}>
+          <Outlet />
+        </PullToRefresh>
       </main>
 
       {/* Bottom tab bar. The padding keeps it clear of the iPhone home indicator (viewport-fit=cover). */}

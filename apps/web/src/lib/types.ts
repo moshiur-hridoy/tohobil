@@ -385,6 +385,8 @@ export interface NavResponse {
     id: string;
     name: string;
     status: string;
+    /** What was paid for it; missing in old recorded demo data. */
+    cost_paisa?: string;
     valuation_paisa: string;
     value_as_of: string | null;
   }>;

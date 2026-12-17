@@ -21,7 +21,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { LanguageToggle } from '../components/LanguageToggle';
 import { useHiddenNav } from '../lib/navPrefs';
 
-/** [route, i18n key]: one source for the desktop sidebar and the stacked mobile nav. */
+/** [route, i18n key]: every admin page, for the nav (route labels) and the settings page. */
 export const ADMIN_NAV = [
   ['/admin', 'admin.nav.dashboard'],
   ['/admin/matrix', 'admin.nav.matrix'],
@@ -87,6 +87,7 @@ const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
 
 const TOTP_ICON = 'M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z';
 const BACK_ICON = 'M19 12H5M11 18l-6-6 6-6';
+const PHONE_ICON = 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2';
 const MENU_ICON = 'M4 7h16M4 12h16M4 17h16';
 const CLOSE_ICON = 'M6 6l12 12M18 6L6 18';
 const LOGOUT_ICON = 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11';
@@ -177,6 +178,8 @@ export function CashierLayout() {
   const usesAuthenticator = !!me && !usesPinStepUp(me.roles);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // On a phone the pages are inside the menu, so its button carries their "needs action" dot.
+  const menuAttention = ADMIN_NAV.some(([to]) => attention[to] && visible(to) && !hidden.has(to));
 
   const navGroups = (onPick?: () => void) => (
     <div onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onPick?.(); }}>
@@ -243,6 +246,9 @@ export function CashierLayout() {
           >
             <Icon d={menuOpen ? CLOSE_ICON : MENU_ICON} size={20} />
             <span>{t('nav.menu')}</span>
+            {menuAttention && (
+              <span role="status" aria-label={t('admin.nav.needsAction')} className="h-2 w-2 shrink-0 rounded-full bg-ok" />
+            )}
           </button>
         </div>
         {menuOpen && (
@@ -257,21 +263,6 @@ export function CashierLayout() {
           </nav>
         )}
       </header>
-
-      {/* The quick row of pages under the top bar: swipe sideways for the rest. */}
-      <nav className="flex gap-1 overflow-x-auto border-b border-border bg-card p-2 lg:hidden">
-        {ADMIN_NAV.filter(([to]) => visible(to) && !hidden.has(to)).map(([to, key]) => (
-          <SidebarLink
-            key={to}
-            to={to}
-            label={t(key)}
-            icon={ADMIN_NAV_META[to].icon}
-            badge={badgeFor(to)}
-            dot={attention[to] ?? false}
-            compact
-          />
-        ))}
-      </nav>
 
       <main className="min-w-0 flex-1">
         <OfflineBanner />
@@ -335,6 +326,14 @@ function ProfileCard() {
         <div className="truncate text-sm font-semibold">{me?.full_name ?? t('common.loading')}</div>
         <div className="text-xs text-muted">{role}</div>
       </div>
+      <Link
+        to="/home"
+        aria-label={t('admin.backToMember')}
+        title={t('admin.backToMember')}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-accent outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Icon d={PHONE_ICON} size={20} />
+      </Link>
     </div>
   );
 }
@@ -345,7 +344,6 @@ function SidebarLink({
   icon,
   badge = 0,
   dot = false,
-  compact = false,
 }: {
   to: AdminRoute;
   label: string;
@@ -353,7 +351,6 @@ function SidebarLink({
   badge?: number;
   /** Something on the page is waiting for action: a green dot (the count badge wins when both apply). */
   dot?: boolean;
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -362,8 +359,6 @@ function SidebarLink({
       end={to === '/admin'}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-          compact ? 'whitespace-nowrap' : ''
-        } ${
           isActive
             ? 'bg-accent-soft font-bold text-accent'
             : 'text-foreground hover:bg-hover'
@@ -383,7 +378,7 @@ function SidebarLink({
       >
         <path d={icon} />
       </svg>
-      <span className={compact ? '' : 'flex-1'}>{label}</span>
+      <span className="flex-1">{label}</span>
       {badge > 0 && (
         <span
           role="status"

@@ -92,7 +92,7 @@ export const loginSchema = z
   .object({
     member_ref: memberRefSchema,
     pin: loginPinSchema,
-    device_id: z.string().uuid().optional(),
+    device_id: z.guid().optional(),
     device: deviceSchema.optional(),
   })
   .refine((v) => v.device_id !== undefined || v.device !== undefined, {
@@ -111,7 +111,7 @@ export type PinChange = z.infer<typeof pinChangeSchema>;
 
 export const refreshSchema = z.object({
   refresh_token: z.string().min(1).max(500),
-  device_id: z.string().uuid(),
+  device_id: z.guid(),
 });
 
 export type Refresh = z.infer<typeof refreshSchema>;

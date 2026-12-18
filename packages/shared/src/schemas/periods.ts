@@ -18,7 +18,7 @@ export const reconciliationSubmitSchema = z.object({
         account: cashAccountSchema,
         actual_balance_paisa: paisaSchema,
         note: z.string().trim().max(500).optional(),
-        proof_file_id: z.string().uuid().optional(),
+        proof_file_id: z.guid().optional(),
       }),
     )
     .min(1)
@@ -27,10 +27,10 @@ export const reconciliationSubmitSchema = z.object({
   shops: z
     .array(
       z.object({
-        partner_id: z.string().uuid(),
+        partner_id: z.guid(),
         statement_paisa: paisaSchema,
         note: z.string().trim().max(500).optional(),
-        proof_file_id: z.string().uuid().optional(),
+        proof_file_id: z.guid().optional(),
       }),
     )
     .max(50)
@@ -40,13 +40,13 @@ export const reconciliationSubmitSchema = z.object({
 export type ReconciliationSubmit = z.infer<typeof reconciliationSubmitSchema>;
 
 export const reportStatementQuerySchema = z.object({
-  member_id: z.string().uuid().optional(),
+  member_id: z.guid().optional(),
   /** `YYYY-MM` for a month or `YYYY` for a whole year. */
   period: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/),
 });
 
 export const reportZakatQuerySchema = z.object({
-  member_id: z.string().uuid().optional(),
+  member_id: z.guid().optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 

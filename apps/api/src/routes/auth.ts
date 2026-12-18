@@ -133,7 +133,7 @@ export function authRoutes(deps: AuthDeps, guards: Guards) {
       '/members/:id/activation-code',
       {
         preValidation: [authenticate, requireRole('cashier'), requireStepUp],
-        schema: { params: idParams, body: z.object({ mode: activationModeSchema }).default({}) },
+        schema: { params: idParams, body: z.object({ mode: activationModeSchema }).prefault({}) },
       },
       (req) =>
         issueActivationCode(deps.pool, deps, req.params.id, req.body.mode, requireAuth(req).id, {

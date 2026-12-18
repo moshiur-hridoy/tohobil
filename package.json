@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:phone": "WEB_LAN=1 pnpm dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
@@ -59,7 +60,9 @@
       "argon2"
     ],
     "overrides": {
-      "glob@>=11.0.0 <11.1.0": "^11.1.0"
+      "glob@>=11.0.0 <11.1.0": "^11.1.0",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "websocket-driver@<0.8.3": "^0.8.3"
     },
     "auditConfig": {
       "ignoreGhsas": [

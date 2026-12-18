@@ -51,7 +51,7 @@ export const notificationsQuerySchema = z.object({
 export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
 
 export const nudgeSchema = z.object({
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
   template: z.enum([
     'due_reminder',
     'fine_notice',
@@ -69,7 +69,7 @@ export const customNoticeSchema = z
     title: z.string().trim().min(1).max(60),
     message: z.string().trim().min(1).max(500),
     audience: z.enum(['all', 'selected']),
-    member_ids: z.array(z.string().uuid()).max(200).default([]),
+    member_ids: z.array(z.guid()).max(200).default([]),
     sms: z.boolean().default(false),
   })
   .refine((v) => v.audience === 'all' || v.member_ids.length > 0, {
@@ -84,7 +84,7 @@ export const adminNotificationsQuerySchema = z.object({
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Invalid period format')
     .optional(),
-  member_id: z.string().uuid().optional(),
+  member_id: z.guid().optional(),
   template: z.string().optional(),
   ...paginationSchema.shape,
 });

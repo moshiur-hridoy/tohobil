@@ -41,7 +41,7 @@ export const assetUpdateSchema = z
   .object({
     ...assetCreateSchema.omit({ kind: true }).shape,
     acquired_on: dateSchema,
-    compliance: z.record(z.any()),
+    compliance: z.record(z.string(), z.any()),
   })
   .partial()
   .strict();

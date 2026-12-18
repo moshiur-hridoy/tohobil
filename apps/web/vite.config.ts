@@ -26,8 +26,8 @@ export default defineConfig({
         start_url: '/',
         display: 'standalone',
         // The page background: the Android app and installed PWA colour their bars with it (lib/theme.ts).
-        theme_color: '#f6f7f9',
-        background_color: '#ffffff',
+        theme_color: '#f8f4ee',
+        background_color: '#f8f4ee',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -55,8 +55,18 @@ export default defineConfig({
     },
   },
   server: {
-    // Listen on the local network so a phone on the same Wi-Fi can open http://<this Mac's IP>:5173.
-    host: true,
+    // This Mac only, unless WEB_LAN=1 (`pnpm dev:phone`): then a phone on the same Wi-Fi can open
+    // http://<this Mac's IP>:5173. Anyone else on that Wi-Fi can too, so it is off by default.
+    host: process.env.WEB_LAN === '1',
+    // Vite serves source files by path, and by default anything in the repository. Keep it to what the
+    // app imports: the repository root holds key files, private/ and import/.
+    fs: {
+      allow: ['.', '../../packages/shared', '../../node_modules', '../../CHANGELOG.md'].map((p) =>
+        path.resolve(__dirname, p),
+      ),
+      // Replaces Vite's default list, so that is repeated here.
+      deny: ['.env', '.env.*', '*.{crt,pem,key,jks,keystore}', '**/.git/**'],
+    },
     proxy: {
       '/api': {
         // Overridable so the e2e stack can run beside a normal `pnpm dev`.

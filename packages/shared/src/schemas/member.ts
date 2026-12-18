@@ -11,7 +11,7 @@ export type MemberListQuery = z.infer<typeof memberListQuerySchema>;
 /** `PATCH /members/me`: a member edits their own photo and notification preferences. */
 export const memberUpdateSchema = z.object({
   /** `null` removes the photo. */
-  photo_file_id: z.string().uuid().nullable().optional(),
+  photo_file_id: z.guid().nullable().optional(),
   notify_prefs: z
     .object({
       push: z.boolean().optional(),
@@ -25,7 +25,7 @@ export type MemberUpdate = z.infer<typeof memberUpdateSchema>;
 
 /** `PUT /members/:id/photo`: the cashier sets a member's photo (an image the cashier uploaded) or removes it (`null`). */
 export const memberPhotoSchema = z.object({
-  photo_file_id: z.string().uuid().nullable(),
+  photo_file_id: z.guid().nullable(),
 });
 
 export type MemberPhoto = z.infer<typeof memberPhotoSchema>;

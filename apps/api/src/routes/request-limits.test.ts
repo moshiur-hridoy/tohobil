@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { systemClock } from '@barakah/shared';
 import { buildApp, JSON_BODY_LIMIT_BYTES } from '../app';
 import { createTestDb, type TestDb } from '../test/db-harness';
@@ -84,6 +85,8 @@ describe('a signed-in member', () => {
     db = await createTestDb();
     if (!db) return;
     signedIn = await buildApp({ env: testEnv, db: db.app, clock: systemClock });
+    // A list with no maximum, which no member route has: it exercises the cap on the reply itself.
+    signedIn.post('/test/unbounded-list', { schema: { body: z.object({ items: z.array(z.string()) }) } }, () => ({}));
     const fund = await seedFund(db.admin);
     token = await activateAndLogin(signedIn, db, systemClock, fund, 'M02');
   }, 120_000);
@@ -93,16 +96,27 @@ describe('a signed-in member', () => {
     await db?.close();
   });
 
+  const post = (url: string, payload: string) =>
+    signedIn.inject({
+      method: 'POST',
+      url,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      payload,
+    });
+
   it('gets a short list of faults back, however many the body holds', async (ctx) => {
     if (!db) return ctx.skip();
-    const res = await signedIn.inject({
-      method: 'POST',
-      url: '/api/v1/payments',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      payload: longList(20_000),
-    });
+    const res = await post('/test/unbounded-list', `{"items":[${'1,'.repeat(10_000)}1]}`);
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('validation.error');
     expect(res.json().errors).toHaveLength(50);
+  });
+
+  it('has a list over its maximum refused without every item being checked', async (ctx) => {
+    if (!db) return ctx.skip();
+    const res = await post('/api/v1/payments', longList(20_000));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().errors.map((e: { path: string }) => e.path)).toContain('for_periods');
+    expect(res.json().errors.length).toBeLessThan(10);
   });
 });

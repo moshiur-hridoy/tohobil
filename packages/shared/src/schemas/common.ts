@@ -41,7 +41,11 @@ export const paisaStringSchema = z
 /** Response-side: serialise a bigint paisa value to its decimal string. */
 export const paisaOutSchema = z.bigint().transform((v) => v.toString());
 
-export const uuidSchema = z.string().uuid();
+/**
+ * Any 8-4-4-4-12 hex id. Zod's `uuid()` also checks the RFC version digit, which the database does
+ * not require and the fixed test ids do not have.
+ */
+export const uuidSchema = z.guid();
 
 export const PHONE_PATTERN = /^\+8801[3-9]\d{8}$/;
 export const phoneSchema = z.string().regex(PHONE_PATTERN, 'Invalid Bangladeshi phone number');

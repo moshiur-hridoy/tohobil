@@ -15,9 +15,9 @@ export const proposalCreateSchema = z.object({
   type: z.enum(PROPOSAL_TYPES),
   title: z.string().trim().min(3).max(200),
   description: z.string().max(2000).optional(),
-  subject_member_id: z.string().uuid().optional(),
+  subject_member_id: z.guid().optional(),
   // Validated per type by validateProposalPayload (the registry below).
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   clause_ref: z.string().max(50).optional(),
 });
 
@@ -26,7 +26,7 @@ export type ProposalCreate = z.infer<typeof proposalCreateSchema>;
 export const proposalsQuerySchema = paginationSchema.extend({
   status: z.enum(PROPOSAL_STATUSES).optional(),
   type: z.enum(PROPOSAL_TYPES).optional(),
-  subject_member_id: z.string().uuid().optional(),
+  subject_member_id: z.guid().optional(),
 });
 
 export type ProposalsQuery = z.infer<typeof proposalsQuerySchema>;
@@ -66,7 +66,7 @@ export const proposalExecuteSchema = z
   .object({
     actual_amount_paisa: positivePaisaSchema.optional(),
     account: cashAccountSchema.optional(),
-    proof_file_id: z.string().uuid().optional(),
+    proof_file_id: z.guid().optional(),
     note: z.string().max(500).optional(),
   })
   .strict();
@@ -78,7 +78,7 @@ export type ProposalExecute = z.infer<typeof proposalExecuteSchema>;
 // ---------------------------------------------------------------------------------------------
 
 export const fineWaiverPayloadSchema = z.object({
-  fine_ids: z.array(z.string().uuid()).min(1),
+  fine_ids: z.array(z.guid()).min(1),
   reason: z.string().min(3),
 });
 
@@ -113,9 +113,9 @@ export const investmentPurchasePayloadSchema = z.object({
   source_account: cashAccountSchema,
   notes: z.string().optional(),
   compliance: complianceChecklistSchema,
-  feasibility_file_id: z.string().uuid().optional(),
+  feasibility_file_id: z.guid().optional(),
   /** The shop this purchase is made with: the asset joins that partner's page. */
-  partner_id: z.string().uuid().optional(),
+  partner_id: z.guid().optional(),
 });
 
 /**
@@ -123,7 +123,7 @@ export const investmentPurchasePayloadSchema = z.object({
  * `months` months from `first_period`, each purchase recorded by the cashier without a new vote.
  */
 export const investmentMandatePayloadSchema = z.object({
-  partner_id: z.string().uuid(),
+  partner_id: z.guid(),
   monthly_max_paisa: paisaStringSchema.refine((v) => BigInt(v) > 0n, 'The monthly limit must be more than zero'),
   first_period: periodSchema,
   months: z.number().int().min(1).max(12),
@@ -138,8 +138,8 @@ export const investmentMandatePayloadSchema = z.object({
  */
 export const assetSalePayloadSchema = z
   .object({
-    asset_id: z.string().uuid().optional(),
-    partner_id: z.string().uuid().optional(),
+    asset_id: z.guid().optional(),
+    partner_id: z.guid().optional(),
     min_price_paisa: paisaStringSchema.optional(),
     amount_paisa: paisaStringSchema.optional(),
   })
@@ -155,7 +155,7 @@ export const valuationUpdatePayloadSchema = z.object({
   items: z
     .array(
       z.object({
-        asset_id: z.string().uuid(),
+        asset_id: z.guid(),
         value_paisa: paisaStringSchema,
         basis: z.string().optional(),
         as_of: dateSchema,
@@ -173,27 +173,27 @@ export const newMemberPayloadSchema = z.object({
 });
 
 export const suspensionPayloadSchema = z.object({
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
   reason: z.string().min(3),
   clause_ref: z.string().optional(),
 });
 
 export const reinstatementPayloadSchema = z.object({
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
   terms: z.string().optional(),
 });
 
 export const settlementPayloadSchema = z.object({
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
   kind: z.enum(SETTLEMENT_KINDS),
   payout_plan: z.array(z.object({ due_on: dateSchema, amount_paisa: paisaStringSchema })).min(1),
 });
 
 export const memberDeceasedPayloadSchema = z.object({
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
   nominee_name: z.string().min(1),
   nominee_relation: z.string().optional(),
-  document_file_id: z.string().uuid().optional(),
+  document_file_id: z.guid().optional(),
 });
 
 export const distributionPayloadSchema = z.object({
@@ -210,14 +210,14 @@ export const ruleChangePayloadSchema = z.object({
 
 export const constitutionAmendmentPayloadSchema = z.object({
   version: z.string().min(1),
-  file_id: z.string().uuid(),
+  file_id: z.guid(),
   effective_from: dateSchema,
   summary: z.string().min(3),
 });
 
 export const roleChangePayloadSchema = z.object({
   role: z.enum(['cashier', 'auditor']),
-  member_id: z.string().uuid(),
+  member_id: z.guid(),
 });
 
 /** The receipt is NOT part of the proposal: it exists only after the donation, so it is supplied at execute. */
@@ -235,7 +235,7 @@ export const contributionChangePayloadSchema = z.object({
 
 export const assetCostLevyPayloadSchema = z.object({
   total_paisa: paisaStringSchema,
-  asset_id: z.string().uuid().optional(),
+  asset_id: z.guid().optional(),
   due_date: dateSchema,
   reason: z.string().min(3),
 });
@@ -249,13 +249,13 @@ export const specialContributionPayloadSchema = z.object({
 
 export const memberQardPayloadSchema = z.object({
   direction: z.enum(['receive', 'repay']),
-  lender_member_id: z.string().uuid(),
+  lender_member_id: z.guid(),
   amount_paisa: paisaStringSchema,
   account: cashAccountSchema,
 });
 
 export const financingArrangementPayloadSchema = z.object({
-  asset_id: z.string().uuid(),
+  asset_id: z.guid(),
   counterparty: z.string().min(1),
   description: z.string().min(3),
   total_paisa: paisaStringSchema,
@@ -267,7 +267,7 @@ export const generalPayloadSchema = z.object({
 });
 
 export const windUpPayloadSchema = z.object({
-  asset_ids_to_sell: z.array(z.string().uuid()),
+  asset_ids_to_sell: z.array(z.guid()),
   distribution_plan: z.string().min(3),
 });
 
@@ -310,9 +310,6 @@ export const PROPOSAL_PAYLOAD_SCHEMAS = {
 export function validateProposalPayload<T extends ProposalType>(
   type: T,
   payload: unknown,
-): z.SafeParseReturnType<unknown, z.output<(typeof PROPOSAL_PAYLOAD_SCHEMAS)[T]>> {
-  return PROPOSAL_PAYLOAD_SCHEMAS[type].safeParse(payload) as z.SafeParseReturnType<
-    unknown,
-    z.output<(typeof PROPOSAL_PAYLOAD_SCHEMAS)[T]>
-  >;
+): z.ZodSafeParseResult<z.output<(typeof PROPOSAL_PAYLOAD_SCHEMAS)[T]>> {
+  return PROPOSAL_PAYLOAD_SCHEMAS[type].safeParse(payload) as z.ZodSafeParseResult<z.output<(typeof PROPOSAL_PAYLOAD_SCHEMAS)[T]>>;
 }

@@ -28,10 +28,10 @@ export const paymentSubmitSchema = z
     trx_id: z.string().trim().min(1).max(100).optional(),
     paid_at: timestampSchema.optional(),
     for_periods: z.array(periodSchema).max(24).optional(),
-    proof_file_id: z.string().uuid().optional(),
+    proof_file_id: z.guid().optional(),
     note: z.string().max(500).optional(),
     /** Sent straight to this shop under its standing approval, not to the fund's account (ASSUMPTIONS 131). */
-    partner_id: z.string().uuid().optional(),
+    partner_id: z.guid().optional(),
   })
   .refine(
     (data) =>
@@ -47,8 +47,8 @@ export type PaymentSubmit = z.infer<typeof paymentSubmitSchema>;
 /** A manual allocation line: exactly one of due_id / fine_id. */
 export const allocationItemSchema = z
   .object({
-    due_id: z.string().uuid().optional(),
-    fine_id: z.string().uuid().optional(),
+    due_id: z.guid().optional(),
+    fine_id: z.guid().optional(),
     amount_paisa: positivePaisaSchema,
   })
   .refine((item) => (item.due_id === undefined) !== (item.fine_id === undefined), {
@@ -69,7 +69,7 @@ function allocationsWithinAmount(data: {
 
 export const cashierEntrySchema = z
   .object({
-    member_id: z.string().uuid(),
+    member_id: z.guid(),
     amount_paisa: positivePaisaSchema,
     method: z.enum(PAYMENT_METHODS),
     purpose: z.enum(PAYMENT_PURPOSES).default('dues'),
@@ -79,7 +79,7 @@ export const cashierEntrySchema = z
     note: z.string().max(500).optional(),
     raw_sms: z.string().max(2000).optional(),
     allocations: z.array(allocationItemSchema).max(100).optional(),
-    partner_id: z.string().uuid().optional(),
+    partner_id: z.guid().optional(),
   })
   .refine(allocationsWithinAmount, {
     path: ['allocations'],
@@ -135,9 +135,9 @@ export const parseSmsResultSchema = z.object({
   balance_paisa: paisaOutSchema.nullable(),
   matches: z.array(
     z.object({
-      payment_id: z.string().uuid(),
+      payment_id: z.guid(),
       match_type: z.enum(['trx_id', 'amount_phone']),
-      member_id: z.string().uuid(),
+      member_id: z.guid(),
       member_code: z.string(),
       amount_paisa: paisaOutSchema,
       /** Same TrxID and same amount: safe for bulk approval (still confirmed by a human). */

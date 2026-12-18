@@ -100,6 +100,4 @@ charity is off.
 ## Smaller items
 
 - Privacy mode: the dashboard collection chart still shows bar heights; blur them too.
-- `pnpm audit --audit-level=high` fails on a zod advisory (GHSA-mrhx-c7xc-m3w5) through
-  `fastify-type-provider-zod` and the API's zod 3; needs the zod 4 upgrade.
 - No screen shows the audit log yet (role changes from `set-role` are only in the database).

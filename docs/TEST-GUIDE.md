@@ -13,7 +13,7 @@ pnpm seed                                                    # 8 pretend members
 pnpm dev                                                     # starts the app
 ```
 
-Open **http://localhost:5173** in Chrome. To try it on a phone on the same Wi-Fi, open `http://<your Mac's address>:5173` instead (the terminal shows the address as "Network").
+Open **http://localhost:5173** in Chrome. To try it on a phone on the same Wi-Fi, start it with `pnpm dev:phone` instead of `pnpm dev`, then open `http://<your Mac's address>:5173` on the phone (the terminal shows the address as "Network"). Do this only on your own home Wi-Fi, and stop it when you are done.
 
 To start again from nothing: stop `pnpm dev` (Ctrl+C), run `docker compose -f infra/docker-compose.dev.yml down -v`, then repeat the four commands above.
 

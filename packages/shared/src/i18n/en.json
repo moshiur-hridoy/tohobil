@@ -1075,6 +1075,37 @@
     "hide": "Hide amounts",
     "show": "Show amounts"
   },
+  "appLock": {
+    "title": "App lock with fingerprint",
+    "hint": "When the app has been out of sight for more than a minute, it asks for the phone's fingerprint, face or screen lock. This phone only.",
+    "unsupported": "This phone has no fingerprint or screen lock set up, or this browser does not offer it.",
+    "enableFailed": "Could not turn it on. Try again with the phone's fingerprint or screen lock.",
+    "lockedTitle": "The app is locked",
+    "lockedHint": "Use the phone's fingerprint, face or screen lock to open it.",
+    "unlock": "Open",
+    "failed": "Could not open. Try again.",
+    "usePin": "Sign in again with PIN"
+  },
+  "adminInbox": {
+    "tab": "Inbox",
+    "title": "Inbox",
+    "hint": "Everything in your hands or to keep an eye on, in one place.",
+    "kinds": "Kind of task",
+    "barLabel": "Bottom menu"
+  },
+  "accounts": {
+    "switch": "Switch ID",
+    "title": "Switch ID",
+    "hint": "If you have more than one ID on this phone, switch between them here with one tap.",
+    "current": "Signed in now",
+    "noPin": "Opens without PIN",
+    "needsPin": "Needs PIN",
+    "add": "Add another ID",
+    "remove": "Remove {{name}} from this phone",
+    "lockOff": "With the fingerprint app lock on, switching needs no PIN. Without it, switching signs this ID out and you need its PIN to come back.",
+    "leavesSignedOutPrivileged": "Switching away from a cashier or auditor ID signs it out. Its PIN is needed to come back.",
+    "others": "Other IDs on this phone"
+  },
   "theme": {
     "look": "Colour style",
     "lookWarm": "Cream",

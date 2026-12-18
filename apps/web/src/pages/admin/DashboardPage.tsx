@@ -19,7 +19,7 @@ import { useCashByMethod } from '../../lib/useCashByMethod';
 import { arrearsOf, negClass, taka } from '../../lib/money';
 import { charityBalance, fundSplit } from '../../lib/nav';
 import { RoleBadges } from '../../components/RoleBadge';
-import type { AccountBalance, ApprovalRow, MatrixCell, MatrixResponse, MemberRow, NavResponse, ObjectionRow, Page, PaymentRow, ProposalSummary, SettlementView } from '../../lib/types';
+import type { AccountBalance, MatrixCell, MatrixResponse, MemberRow, NavResponse, Page, PaymentRow, SettlementView } from '../../lib/types';
 
 const ALL = 200;
 const TREND_MONTHS = 6;
@@ -67,10 +67,6 @@ export function AdminDashboard() {
   const accounts = useQuery({ queryKey: ['balances'], queryFn: () => api<{ items: AccountBalance[] }>('/accounts/balances') });
   const matrix = useQuery({ queryKey: ['matrix', from, period], queryFn: () => api<MatrixResponse>(`/matrix?from=${from}&to=${period}`) });
   const pending = useQuery({ queryKey: ['payments', 'pending'], queryFn: () => api<Page<PaymentRow>>(`/payments?status=pending&limit=${ALL}`) });
-  const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => api<Page<ApprovalRow>>(`/approvals?status=pending&limit=${ALL}`) });
-  const objections = useQuery({ queryKey: ['objections', 'open'], queryFn: () => api<Page<ObjectionRow>>(`/objections?status=open&limit=${ALL}`) });
-  const votes = useQuery({ queryKey: ['proposals', 'dashboard', 'open'], queryFn: () => api<Page<ProposalSummary>>(`/proposals?status=open&limit=${ALL}`) });
-  const approved = useQuery({ queryKey: ['proposals', 'dashboard', 'approved'], queryFn: () => api<Page<ProposalSummary>>(`/proposals?status=approved&limit=${ALL}`) });
   const verify = useQuery({ queryKey: ['ledger-verify'], queryFn: () => api<{ ok: boolean; count: number }>('/ledger/verify'), staleTime: 60_000 });
   const settlements = useQuery({ queryKey: ['settlements'], queryFn: () => api<{ items: SettlementView[] }>('/settlements') });
   const system = useQuery({ queryKey: ['system-status'], queryFn: () => api<SystemStatus>('/system/status'), refetchInterval: 60_000 });
@@ -79,12 +75,9 @@ export function AdminDashboard() {
   const more = (page: Page<unknown> | undefined) => (page?.next_cursor ? '+' : '');
   const pendingCount = pending.data ? `${formatCount(pending.data.items.length)}${more(pending.data)}` : null;
 
-  const panel = [pending, approvals, objections, votes, approved, members];
-  const panelFailed = panel.find((q) => q.error);
-
   return (
     // Three columns from `lg`: the menu, this page, and the task panel running to the right edge.
-    <div className="flex flex-col gap-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:-my-6 lg:-mr-6 lg:flex-row lg:items-stretch lg:gap-0 lg:pb-0">
+    <div className="flex flex-col gap-5 lg:-my-6 lg:-mr-6 lg:flex-row lg:items-stretch lg:gap-0">
       <div className="min-w-0 flex-1 lg:py-6 lg:pr-5">
         <div className="mx-auto max-w-[1400px] space-y-5">
           {/* Header: where we are in time, and the two places the cashier goes most */}
@@ -135,16 +128,7 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      <ActionPanel
-        pending={pending.data}
-        approvals={approvals.data}
-        objections={objections.data}
-        votes={votes.data}
-        approved={approved.data}
-        members={members.data?.items}
-        error={panelFailed?.error}
-        onRetry={() => panel.forEach((q) => { if (q.error) void q.refetch(); })}
-      />
+      <ActionPanel />
     </div>
   );
 }

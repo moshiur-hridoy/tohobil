@@ -15,6 +15,8 @@ import { setPrivate, usePrivacy } from '../../lib/privacy';
 import { LookPicker } from '../../components/LookPicker';
 import { currentTheme, setTheme, type Theme } from '../../lib/theme';
 import { PushRow } from '../../components/PushRow';
+import { AppLockRow } from '../../components/AppLockRow';
+import { AccountSwitcher } from '../../components/AccountSwitcher';
 import { Avatar, PhotoSheet, useMyPhoto } from '../../components/MemberPhoto';
 import type { DeviceRow } from './DevicesPage';
 
@@ -81,6 +83,7 @@ export function MenuPage() {
               {me.member_code} · {me.roles.map((r) => t(`roles.${r}`)).join(', ')}
             </p>
           </div>
+          <AccountSwitcher />
         </section>
       )}
       {me && <PhotoSheet open={photoOpen} onClose={() => setPhotoOpen(false)} memberId={me.member_id} name={me.full_name} fileId={myPhoto} />}
@@ -143,6 +146,7 @@ export function MenuPage() {
             <p className="min-w-0 flex-1 font-medium">{t('theme.look')}</p>
             <LookPicker />
           </div>
+          <AppLockRow className={ROW} />
           <PushRow className="px-4 py-3" />
           <LinkRow to="/menu/pin" icon={ICONS.key} label={t('pinChange.title')} />
           {usesAuthenticator && (

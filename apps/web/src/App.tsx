@@ -23,6 +23,8 @@ import { TotpPage } from './pages/auth/TotpPage';
 import { useAuth } from './lib/auth';
 import { LoadError } from './components/StateViews';
 import { AdminDashboard } from './pages/admin/DashboardPage';
+import { InboxPage } from './pages/admin/InboxPage';
+import { AdminMenuPage } from './pages/admin/AdminMenuPage';
 import { MatrixPage } from './pages/admin/MatrixPage';
 import { PaymentsPage } from './pages/admin/PaymentsPage';
 import { AdminLedgerPage } from './pages/admin/AdminLedgerPage';
@@ -49,6 +51,7 @@ import { UpdatePrompt } from './components/UpdatePrompt';
 import { WhatsNewBanner } from './components/WhatsNewBanner';
 import { PinStepUpPrompt } from './components/PinStepUpPrompt';
 import { StepUpPrompt } from './components/StepUpPrompt';
+import { AppLockGate } from './components/AppLockGate';
 
 /** Everything except /activate and /login needs a session. */
 function RequireAuth() {
@@ -115,6 +118,8 @@ export function App() {
         {/* Cashier/Admin routes (desktop-first, stacked below 1024px) */}
         <Route element={<CashierLayout />}>
           <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/inbox" element={<InboxPage />} />
+          <Route path="/admin/menu" element={<AdminMenuPage />} />
           <Route path="/admin/matrix" element={<MatrixPage />} />
           <Route path="/admin/payments" element={<PaymentsPage />} />
           <Route path="/admin/ledger" element={<AdminLedgerPage />} />
@@ -145,6 +150,7 @@ export function App() {
       <WhatsNewBanner />
       <StepUpPrompt />
       <PinStepUpPrompt />
+      <AppLockGate />
     </>
   );
 }

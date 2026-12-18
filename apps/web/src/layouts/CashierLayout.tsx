@@ -1,14 +1,13 @@
 import { useFeatures } from '../lib/features';
 import { usesPinStepUp } from '@barakah/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import {
-  ArrowLeftIcon, BellIcon, BookOpenIcon, CalendarCheckIcon, CalendarDotsIcon, ChartBarIcon,
+  BellIcon, BookOpenIcon, CalendarCheckIcon, CalendarDotsIcon, ChartBarIcon,
   CheckSquareOffsetIcon, DeviceMobileIcon, GavelIcon, GearSixIcon, HandCoinsIcon, HardDrivesIcon, HeartIcon, ListIcon,
-  LockKeyIcon, ScalesIcon, SidebarSimpleIcon, SignOutIcon, SquaresFourIcon, StackIcon, StorefrontIcon, TableIcon,
-  UsersThreeIcon, WalletIcon, XIcon, type Icon as PhosphorIcon,
+  LockKeyIcon, ScalesIcon, SidebarSimpleIcon, SignOutIcon, SquaresFourIcon, StackIcon, StorefrontIcon, TableIcon, TrayIcon,
+  UsersThreeIcon, WalletIcon, type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
-import { Link, Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Link, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { todayDhaka } from '../lib/dates';
@@ -25,6 +24,9 @@ import { PrivacyToggle } from '../components/PrivacyToggle';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { LanguageToggle } from '../components/LanguageToggle';
 import { useHiddenNav, useStoredFlag } from '../lib/navPrefs';
+import { useMediaQuery } from '../lib/useMediaQuery';
+import { useInbox } from '../pages/admin/inbox';
+import { formatCount } from '../lib/format';
 
 /** [route, i18n key]: every admin page, for the nav (route labels) and the settings page. */
 export const ADMIN_NAV = [
@@ -48,9 +50,9 @@ export const ADMIN_NAV = [
   ['/admin/system', 'admin.nav.system'],
 ] as const;
 
-type AdminRoute = (typeof ADMIN_NAV)[number][0];
+export type AdminRoute = (typeof ADMIN_NAV)[number][0];
 
-const ADMIN_NAV_META: Record<AdminRoute, PhosphorIcon> = {
+export const ADMIN_NAV_META: Record<AdminRoute, PhosphorIcon> = {
   '/admin': SquaresFourIcon,
   '/admin/matrix': TableIcon,
   '/admin/payments': WalletIcon,
@@ -71,7 +73,7 @@ const ADMIN_NAV_META: Record<AdminRoute, PhosphorIcon> = {
   '/admin/system': HardDrivesIcon,
 };
 
-const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
+export const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
   {
     titleKey: 'admin.nav.group.overview',
     routes: ['/admin', '/admin/matrix'],
@@ -117,7 +119,7 @@ const has = (page: { items: unknown[] } | undefined) => (page?.items.length ?? 0
  * Pages with something waiting for the cashier: a green dot beside the name in the nav (owner request),
  * so nobody has to open each page to find out. Each check is the same thing the page itself flags.
  */
-function useNavAttention(): Partial<Record<AdminRoute, boolean>> {
+export function useNavAttention(): Partial<Record<AdminRoute, boolean>> {
   const today = todayDhaka();
   const period = today.slice(0, 7);
   const payments = useQuery({ queryKey: ['nav', 'payments-pending'], queryFn: () => api<{ items: unknown[] }>('/payments?status=pending&limit=1'), ...POLL });
@@ -152,9 +154,20 @@ function useNavAttention(): Partial<Record<AdminRoute, boolean>> {
   };
 }
 
-function labelForRoute(to: AdminRoute): string {
+export function labelForRoute(to: AdminRoute): string {
   const found = ADMIN_NAV.find(([route]) => route === to);
   return found ? found[1] : '';
+}
+
+/** Votes still running, shown as a count beside "Proposals" so nobody has to open the page to find out. */
+export function useBadgeFor(): (to: AdminRoute) => number {
+  const open = useQuery({
+    queryKey: ['proposals', 'open-count'],
+    queryFn: () => api<{ items: unknown[] }>('/proposals?status=open&limit=200'),
+    refetchInterval: 60_000,
+  });
+  const openVotes = open.data?.items.length ?? 0;
+  return (to) => (to === '/admin/proposals' ? openVotes : 0);
 }
 
 export function CashierLayout() {
@@ -162,28 +175,22 @@ export function CashierLayout() {
   const refreshData = useRefreshData();
   const [hidden] = useHiddenNav();
   const { visible } = useFeatures();
-  // Votes still running, shown as a count beside "Proposals" so nobody has to open the page to find out.
-  const open = useQuery({
-    queryKey: ['proposals', 'open-count'],
-    queryFn: () => api<{ items: unknown[] }>('/proposals?status=open&limit=200'),
-    refetchInterval: 60_000,
-  });
-  const openVotes = open.data?.items.length ?? 0;
-  const badgeFor = (to: AdminRoute) => (to === '/admin/proposals' ? openVotes : 0);
+  const badgeFor = useBadgeFor();
   const attention = useNavAttention();
+  const phone = !useMediaQuery('(min-width: 1024px)');
+  const inbox = useInbox(phone);
   // The auditor confirms with their PIN instead of an authenticator (ASSUMPTIONS.md 117).
   const { me } = useAuth();
   const usesAuthenticator = !!me && !usesPinStepUp(me.roles);
 
-  const [menuOpen, setMenuOpen] = useState(false);
   // The desktop sidebar folded down to its icons (kept on this device).
   const [rail, setRail] = useStoredFlag('barakah.navRail', () => false);
   const railLabel = t(rail ? 'admin.nav.expand' : 'admin.nav.collapse');
-  // On a phone the pages are inside the menu, so its button carries their "needs action" dot.
+  // On a phone the pages are inside the Menu tab, so it carries their "needs action" dot.
   const menuAttention = ADMIN_NAV.some(([to]) => attention[to] && visible(to) && !hidden.has(to));
 
-  const navGroups = (onPick?: () => void, folded = false) => (
-    <div onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onPick?.(); }}>
+  const navGroups = (folded = false) => (
+    <div>
       {NAV_GROUPS.filter((group) => group.routes.some((to) => visible(to) && !hidden.has(to))).map((group) => (
         <div key={group.titleKey} role="group" aria-label={t(group.titleKey)}>
           {folded ? (
@@ -255,7 +262,7 @@ export function CashierLayout() {
         )}
 
         <nav aria-label={t('nav.menu')} className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-2 pb-4">
-          {navGroups(undefined, rail)}
+          {navGroups(rail)}
         </nav>
         {!rail && (
           <Link to="/menu/whats-new" className="border-t border-border px-4 pt-2 text-xs text-muted hover:text-foreground">
@@ -270,52 +277,68 @@ export function CashierLayout() {
         </div>
       </aside>
 
-      {/* Phone top bar: stays put while the page scrolls, so the way back and the full menu are always in reach. */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card lg:hidden">
-        <div className="flex items-center justify-between gap-2 p-2">
-          <ExtraLink to="/home" label={t('admin.backToMember')} icon={ArrowLeftIcon} compact />
-          <button
-            type="button"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-hover"
-          >
-            {menuOpen ? <XIcon size={20} aria-hidden="true" /> : <ListIcon size={20} aria-hidden="true" />}
-            <span>{t('nav.menu')}</span>
-            {menuAttention && (
-              <span role="status" aria-label={t('admin.nav.needsAction')} className="h-2 w-2 shrink-0 rounded-full bg-ok" />
-            )}
-          </button>
-        </div>
-        {menuOpen && (
-          <nav aria-label={t('nav.menu')} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-border bg-card px-2 pb-3 shadow-lift">
-            {navGroups(() => setMenuOpen(false))}
-            <div className="mt-3 flex items-center gap-1 border-t border-border pt-2">
-              <LogoutButton />
-              <LanguageToggle />
-              <PrivacyToggle />
-              <ThemeToggle />
-            </div>
-          </nav>
-        )}
-      </header>
-
       <main className="min-w-0 flex-1">
         <OfflineBanner />
         <OwnerConflictBanner />
         <PushPrompt />
         <PullToRefresh onRefresh={refreshData}>
-          <div className="p-4 lg:p-6">
+          <div className="p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:p-6">
             <Outlet />
           </div>
         </PullToRefresh>
       </main>
+
+      {/* Phone: three tabs along the bottom. Everything else is in the Menu tab. */}
+      <PhoneBar inboxCount={inbox.loaded ? inbox.countOf('all') : 0} menuAttention={menuAttention} />
     </div>
   );
 }
 
+/**
+ * The phone's navigation (owner request): Dashboard, Inbox (everything waiting for someone, as on the
+ * desktop task panel) and Menu (every other page). Icons with a short name under them; the Inbox
+ * carries its count and the Menu the green "something needs action" dot.
+ */
+function PhoneBar({ inboxCount, menuAttention }: { inboxCount: number; menuAttention: boolean }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const onDashboard = pathname === '/admin' || pathname === '/admin/';
+  const onInbox = pathname.startsWith('/admin/inbox');
+  const tabs: Array<{ to: string; label: string; icon: PhosphorIcon; active: boolean; count?: number; dot?: boolean }> = [
+    { to: '/admin', label: t('admin.nav.dashboard'), icon: SquaresFourIcon, active: onDashboard },
+    { to: '/admin/inbox', label: t('adminInbox.tab'), icon: TrayIcon, active: onInbox, count: inboxCount },
+    { to: '/admin/menu', label: t('nav.menu'), icon: ListIcon, active: !onDashboard && !onInbox, dot: menuAttention },
+  ];
+  return (
+    <nav aria-label={t('adminInbox.barLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-lift lg:hidden">
+      <div className="mx-auto flex max-w-lg items-center gap-1 px-2 py-1.5">
+        {tabs.map(({ to, label, icon: IconFor, active, count = 0, dot = false }) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={active ? 'page' : undefined}
+            aria-label={count > 0 ? t('adminDash.panelItem', { label, n: formatCount(count) }) : label}
+            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-foreground'}`}
+          >
+            <span className="relative grid place-items-center">
+              <IconFor size={24} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
+              {count > 0 && (
+                <span aria-hidden="true" className="absolute -right-3 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent-fill px-1 text-2xs font-bold leading-none text-on-accent">
+                  {formatCount(count)}
+                </span>
+              )}
+              {dot && count === 0 && <span aria-hidden="true" className="absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-ok" />}
+            </span>
+            <span className="max-w-full truncate text-2xs font-semibold leading-none">{label}</span>
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 /** Ends the session on this device (same as the member menu), then back to the sign-in screen. */
-function LogoutButton({ rail = false }: { rail?: boolean }) {
+export function LogoutButton({ rail = false }: { rail?: boolean }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -333,7 +356,7 @@ function LogoutButton({ rail = false }: { rail?: boolean }) {
   );
 }
 
-function ProfileCard({ rail = false }: { rail?: boolean }) {
+export function ProfileCard({ rail = false }: { rail?: boolean }) {
   const { t } = useTranslation();
   const { me } = useAuth();
   useSyncPush(!!me);

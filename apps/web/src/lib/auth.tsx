@@ -7,6 +7,8 @@ import { clearSaved, setCacheOwner, showSaved, onReconnect, readSaved, SLOW_AFTE
 import { isTransientError, retryTransient } from './session';
 import { deviceLabel } from './device';
 import { uuid } from './uuid';
+import { canPark, parkAccount, rememberAccount, savedAccounts, takeAccount } from './accounts';
+import { isAppLockOn, verifyAppLock } from './appLock';
 
 export interface Me {
   features?: Partial<Record<FeatureKey, boolean>>;
@@ -94,6 +96,13 @@ interface AuthContextValue {
   /** Forget this device locally (after "device reset needed") so the activation screen opens. */
   forgetDevice(): void;
   refreshMe(): Promise<void>;
+  /**
+   * Move to another ID saved on this phone. 'switched': its parked session resumed, no PIN. 'needs-pin':
+   * the PIN screen is ready for it. 'cancelled': `verify` was asked for and the fingerprint did not pass.
+   */
+  switchTo(ref: string, options?: { verify?: boolean }): Promise<'switched' | 'needs-pin' | 'cancelled'>;
+  /** Set the open account aside and show the sign-in screen for another ID. */
+  addAccount(): Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -112,13 +121,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const queryClient = useQueryClient();
 
+  /** The profile of the open account is in: show it, and remember the ID for the sign-in chips. */
+  const adopt = useCallback((profile: Me) => {
+    rememberAccount({ ref: profile.member_code, name: profile.full_name, device_id: profile.device_id });
+    setMe(profile);
+    setStatus('authenticated');
+  }, []);
+
   const loadMe = useCallback(async () => {
     const version = sessionVersion;
     const profile = await api<Me>('/me');
     if (sessionVersion !== version) return;
-    setMe(profile);
-    setStatus('authenticated');
-  }, []);
+    adopt(profile);
+  }, [adopt]);
 
   const applySession = useCallback((s: Session) => {
     setCacheOwner(s.device_id);
@@ -219,8 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Only /me is retried here: refreshing again would spend another rotation for nothing.
           const profile = await retryTransient(() => api<Me>('/me'));
           if (cancelled || version !== sessionVersion) return;
-          setMe(profile);
-          setStatus('authenticated');
+          adopt(profile);
           return;
         }
         if (!cancelled && version === sessionVersion) clearSession();
@@ -240,7 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       setRefresher(null);
     };
-  }, [refreshSession, refreshOutcome, bootAttempt, clearSession]);
+  }, [refreshSession, refreshOutcome, bootAttempt, clearSession, adopt]);
 
   // A different tab can sign out or change members. Discard this tab's in-memory
   // session without deleting the new member's storage or interrupting refresh.
@@ -280,6 +294,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [status, loadMe]);
 
+  /**
+   * The open account steps aside. Its session is parked when that is allowed (app lock on, not the
+   * cashier or auditor), so it can be resumed with no PIN; otherwise it is signed out for real.
+   * A refresh in flight finishes first: the token rotates on every use, and parking the old one
+   * would get this device revoked.
+   */
+  const setAside = useCallback(async () => {
+    if (status !== 'authenticated' || !me) return;
+    await inflightRefresh?.catch(() => undefined);
+    const refresh_token = read(KEYS.refresh);
+    const device_id = read(KEYS.device);
+    if (refresh_token && device_id && canPark(me.roles) && isAppLockOn()) {
+      parkAccount({ ref: me.member_code, name: me.full_name, device_id, refresh_token });
+      return;
+    }
+    void api('/auth/logout', { method: 'POST' }).catch(() => undefined);
+  }, [status, me]);
+
+  const switchTo = useCallback(
+    async (rawRef: string, options?: { verify?: boolean }): Promise<'switched' | 'needs-pin' | 'cancelled'> => {
+      const ref = rawRef.trim().toUpperCase();
+      if (status === 'authenticated' && me?.member_code === ref) return 'switched';
+      const target = savedAccounts().find((a) => a.ref === ref) ?? null;
+      if (target?.refresh_token && options?.verify && !(await verifyAppLock())) return 'cancelled';
+      await setAside();
+      sessionVersion++;
+      queryClient.clear();
+      await clearSaved();
+      if (!target?.refresh_token) {
+        // No session to resume: the PIN screen opens on this ID.
+        write(KEYS.ref, ref);
+        write(KEYS.device, target?.device_id ?? null);
+        setMemberRef(ref);
+        setDeviceId(target?.device_id ?? null);
+        clearSession();
+        return 'needs-pin';
+      }
+      const entry = takeAccount(ref);
+      if (!entry?.refresh_token || !entry.device_id) return 'needs-pin';
+      write(KEYS.ref, ref);
+      write(KEYS.device, entry.device_id);
+      write(KEYS.refresh, entry.refresh_token);
+      setCacheOwner(entry.device_id);
+      setAccessToken(null);
+      setMemberRef(ref);
+      setDeviceId(entry.device_id);
+      setMe(null);
+      setStatus('loading');
+      try {
+        if ((await refreshOutcome()) !== 'ok') return 'needs-pin';
+        adopt(await retryTransient(() => api<Me>('/me')));
+        return 'switched';
+      } catch (err) {
+        // The server could not be reached: keep the session parked so nothing is lost.
+        const token = read(KEYS.refresh);
+        if (token) parkAccount({ ref, name: entry.name, device_id: entry.device_id, refresh_token: token });
+        write(KEYS.refresh, null);
+        clearSession();
+        throw err;
+      }
+    },
+    [status, me, setAside, queryClient, clearSession, refreshOutcome, adopt],
+  );
+
+  const addAccount = useCallback(async () => {
+    await setAside();
+    write(KEYS.ref, null);
+    write(KEYS.device, null);
+    setMemberRef(null);
+    setDeviceId(null);
+    clearSession();
+  }, [setAside, clearSession]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -315,7 +402,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const member_ref = (refOverride ?? read(KEYS.ref))?.trim().toUpperCase();
         if (!member_ref) throw new ApiError(401, 'auth.invalid_credentials', 'No member ID');
         // A stored device id resumes that device; otherwise the server registers this one.
-        const device_id = refOverride && refOverride.trim().toUpperCase() !== read(KEYS.ref) ? null : read(KEYS.device);
+        // (an ID saved on this phone brings its own device with it)
+        const known = savedAccounts().find((a) => a.ref === member_ref);
+        const device_id = member_ref === read(KEYS.ref) ? read(KEYS.device) : (known?.device_id ?? null);
         applySession(
           await api<Session>('/auth/login', {
             method: 'POST',
@@ -351,8 +440,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearSession();
       },
       refreshMe: loadMe,
+      switchTo,
+      addAccount,
     }),
-    [status, me, bootError, retryBoot, memberRef, deviceId, applySession, clearSession, loadMe, queryClient],
+    [status, me, bootError, retryBoot, memberRef, deviceId, applySession, clearSession, loadMe, queryClient, switchTo, addAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

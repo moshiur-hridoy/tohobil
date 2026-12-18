@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../../components/StateViews';
 import { LookPicker } from '../../components/LookPicker';
+import { AppLockRow } from '../../components/AppLockRow';
 import { AdminHeader, AdminPage, BTN_PRIMARY, Card, CardHead, FieldLabel, ICONS, Notice } from '../../components/admin';
 import { Icon, DateInput, Switch } from '../../components/ui';
 import { FEATURE_KEYS, type FeatureKey, PAYMENT_METHODS, type PaymentMethod, type TelegramStatus } from '@barakah/shared';
@@ -102,6 +103,9 @@ export function SettingsPage() {
           {tab === 'device' && (
             <>
               <LookCard />
+              <Card className="p-5">
+                <AppLockRow className="flex items-center gap-3" />
+              </Card>
               <SidePanelCard />
             </>
           )}

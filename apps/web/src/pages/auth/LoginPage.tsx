@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { AuthShell, FieldError } from '../../components/AuthShell';
 import { PinPad } from '../../components/PinPad';
 import { Icon } from '../../components/ui';
+import { SavedAccountChips } from '../../components/SavedAccounts';
+import type { SavedAccount } from '../../lib/accounts';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { errorMessage } from '../../lib/errors';
@@ -25,6 +27,28 @@ export function LoginPage() {
   if (auth.status === 'loading') return null;
 
   const activeRef = chosenRef ?? auth.memberRef;
+
+  /** A saved ID: with a parked session the fingerprint opens it; otherwise the PIN pad opens on it. */
+  const pickSaved = async (account: SavedAccount) => {
+    setError(null);
+    setPin('');
+    if (!account.refresh_token) {
+      setChosenRef(account.ref);
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await auth.switchTo(account.ref, { verify: true });
+      if (result === 'switched') void navigate('/', { replace: true });
+      else if (result === 'needs-pin') setChosenRef(account.ref);
+      else setError({ message: t('appLock.failed') });
+    } catch (err) {
+      setError(errorMessage(t, err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chips = <SavedAccountChips exclude={activeRef} title={t('accounts.others')} busy={busy} onPick={(a) => void pickSaved(a)} />;
 
   if (!activeRef) {
     const valid = /^M\d{2}$/.test(ref.trim().toUpperCase());
@@ -70,6 +94,8 @@ export function LoginPage() {
             <Icon d="M5 12h14M13 6l6 6-6 6" sw={2.2} />
           </button>
         </form>
+        <FieldError message={error?.message ?? null} requestId={error?.requestId} />
+        {chips}
       </AuthShell>
     );
   }
@@ -117,6 +143,7 @@ export function LoginPage() {
       </div>
       <PinPad value={pin} onChange={(v) => { setPin(v); setError(null); }} onComplete={(p) => void submit(p)} disabled={busy} invalid={!!error} />
       <FieldError message={error?.message ?? null} requestId={error?.requestId} />
+      {chips}
       {forgot ? (
         <div className="flex flex-col gap-1">
           <p className="rounded-md bg-soft px-3 py-2.5 text-meta leading-normal text-ink2">{t('auth.forgotPinBody')}</p>

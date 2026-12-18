@@ -7,8 +7,8 @@
 
 /* ---------------------------------------------------------------------------------------------
  * Form fields: one look for every text input, select and textarea (add the `field` class; layout
- * such as width and margin stays on the element). A box is told apart by a lighter fill and only a
- * faint outline (owner choice, docs/ASSUMPTIONS.md 135); the strong outline comes on focus and on an
+ * such as width and margin stays on the element). A box has a faint outline and a fill from the look
+ * in force (docs/ASSUMPTIONS.md 135 and 162); the strong outline comes on focus and on an
  * invalid value. `field-lg` is the roomy variant for the sign-in screens and the member pay form.
  * Labels use `field-label`, help text `field-hint`. Checkboxes and radios take the accent colour below.
  * --------------------------------------------------------------------------------------------- */
@@ -18,8 +18,9 @@
     padding: 0 0.875rem;
     border: 1px solid var(--edge);
     border-radius: var(--radius-lg);
-    background-color: var(--soft);
+    background-color: var(--field);
     color: var(--foreground);
+    box-shadow: var(--shadow-field);
     font-size: 0.9375rem;
     font-weight: 400;
     transition: border-color 150ms, box-shadow 150ms, background-color 150ms;
@@ -50,7 +51,7 @@
   select.field {
     appearance: none;
     padding-right: 2.5rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238f9e96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-image: var(--select-arrow);
     background-repeat: no-repeat;
     background-position: right 0.875rem center;
   }
@@ -183,11 +184,9 @@
   }
   .btn-secondary {
     border: 1px solid var(--border);
-    background-color: var(--card);
+    background-color: var(--control);
     color: var(--ink2);
-    box-shadow:
-      inset 0 -1px 0 rgb(0 0 0 / 0.06),
-      0 1px 2px rgb(0 0 0 / 0.06);
+    box-shadow: var(--shadow-control);
   }
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--hover);
@@ -257,4 +256,10 @@
 }
 :where(button, a):is(.btn-primary, .btn-danger, .bg-primary, .bg-bad, .bg-hero-action):disabled {
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18);
+}
+
+/* A resting card's outline follows the look (--card-line: none in the warm one, docs/ASSUMPTIONS.md
+   162). Any other border colour (chosen, warning, hovered) still shows. */
+:where(.shadow-card).border-border {
+  border-color: var(--card-line);
 }

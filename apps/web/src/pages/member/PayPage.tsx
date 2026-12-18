@@ -92,7 +92,7 @@ export function PayPage() {
         ) : pending.error && !pending.data ? (
           <LoadError error={pending.error} onRetry={() => void pending.refetch()} />
         ) : !dues.data || !fines.data || !detail.data || !pending.data ? (
-          <div className="rounded-lg border border-border bg-card p-4"><ListSkeleton rows={3} /></div>
+          <div className="rounded-lg border border-border bg-card shadow-card p-4"><ListSkeleton rows={3} /></div>
         ) : (
           // Mounted once the dues are in, so the default ticks see them. Not re-keyed on refresh: coming
           // back from the bKash app refetches, and that must not wipe what the member has typed.
@@ -118,7 +118,7 @@ export function PayPage() {
 function Step({ title, hint, flush, children }: { title: string; hint?: string; flush?: boolean; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card" aria-labelledby={id}>
+    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-card" aria-labelledby={id}>
       <div className="border-b border-border px-4 py-3.5">
         <h2 id={id} className="text-lg font-bold leading-7">{title}</h2>
         {hint && <p className="text-meta leading-snug text-muted">{hint}</p>}
@@ -693,7 +693,7 @@ function History({ memberId }: { memberId: string | undefined }) {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <section className="rounded-lg border border-border bg-card">
+    <section className="rounded-lg border border-border bg-card shadow-card">
       <h3 className="text-lg font-bold leading-7">
         <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-hover ${open ? 'rounded-t-lg border-b border-border' : 'rounded-lg'}`}>
           <span className="min-w-0 flex-1">{t('pay.history')}</span>

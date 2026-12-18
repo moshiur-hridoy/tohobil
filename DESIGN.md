@@ -17,7 +17,7 @@ One system for the whole app: the member screens (phone) and the cashier screens
 ## Principles
 
 1. **One main action per screen.** It is the only filled green button. Everything else is quieter.
-2. **Calm surfaces.** Neutral backgrounds; colour carries meaning, not decoration.
+2. **Calm surfaces.** Neutral page, white cards, quiet text; colour carries meaning, not decoration.
 3. **Soft corners, not bubbles.** Nothing is rounder than 16px except true circles.
 4. **Easy for anyone.** Members use phones, some are not used to forms: large tap targets, words next to icons, status never shown by colour alone.
 5. **Bengali first.** All visible text is an i18n key with an English fallback; check that long Bengali text fits at 360px width.
@@ -26,15 +26,28 @@ One system for the whole app: the member screens (phone) and the cashier screens
 
 Use the semantic names only (`bg-card`, `text-accent`). Never a hex value or a `--ref-*` palette variable in a component. Opacity modifiers (`bg-primary/10`) do not work with these tokens.
 
+### Two looks
+
+Each person picks the look on their own device (Menu → রঙের ধরন; cashier also Settings → this device). It is separate from light and dark, so there are four combinations, all checked by `contrast.test.ts`.
+
+| Look | `<html>` | What it is |
+| --- | --- | --- |
+| **Warm** (ক্রিম), default | no `data-look`, or `warm` | From the family app Sodai: cream page, warm lines and stone text, cards without an outline lifted by a warm shadow, white fields. Dark: true black, grey cards |
+| **Cool** (ধূসর) | `data-look="cool"` | The cool greys used before: outlined cards, grey-filled fields. Dark: blue-grey |
+
+Only neutrals, lines, field and button fills and shadows differ. Brand colours, status colours, corners, type and layout are the same in both. A component never asks which look is on: it uses a token, and `theme.css` gives it a value per look. A new neutral or shadow token goes into all four blocks of `theme.css`.
+
 | Role | Classes | Light | Dark | Use for |
 | --- | --- | --- | --- | --- |
 | Primary | `bg-primary` `text-primary-foreground` | green `#007a24` | lime `#aff900` | The main action only |
 | Accent | `text-accent` `bg-accent-soft` `bg-accent-fill` `text-on-accent` | indigo `#3730a3` | `#aab4ff` | Chosen tab or menu item, links, icons, progress, brand cards |
-| Page | `bg-background` | `#f6f7f9` | `#0e0f13` | Behind everything |
-| Card | `bg-card` | white | `#16181d` | Cards, dialogs |
-| Inset | `bg-soft` | `#edeff3` | `#1e2127` | Fields, boxes inside a card |
-| Lines | `border-border` `border-edge` `border-track` `border-input` | | | Card outline, field outline, bar track, small controls |
-| Text | `text-foreground` `text-ink2` `text-muted` | | | Main, secondary, captions |
+| Page | `bg-background` | cream / cool grey | black / blue-black | Behind everything |
+| Card | `bg-card` | white | dark grey | Cards, dialogs |
+| Field | `bg-field` | white / grey | grey | Form fields (comes with `.field`) |
+| Control | `bg-control` | white | grey | Secondary buttons (comes with `.btn-secondary`) |
+| Inset | `bg-soft` | warm / cool tint | grey | Boxes inside a card, segmented bars, drop zones |
+| Lines | `border-border` `border-edge` `border-track` `border-input` | warm / cool grey | grey | Dividers, field outline, bar track, small controls |
+| Text | `text-foreground` `text-ink2` `text-muted` | stone / cool grey | white and greys | Main, secondary, captions |
 | Paid ahead | `bg-gold` `text-on-gold` | gold `#f5cf5b` | gold `#f5cf5b` | The "paid ahead" tag |
 | Good money news | `text-ok` `bg-ok-bg` | `#12794f` | `#4ade80` | Paid, profit |
 | Waiting | `text-warn` `bg-warn-bg` | `#8f5a00` | `#fbbf24` | Pending, running vote |
@@ -43,6 +56,8 @@ Use the semantic names only (`bg-card`, `text-accent`). Never a hex value or a `
 A finished state is grey, not green, except a proposal's pill (`<ProposalPill>`): light green once carried out, light red once rejected, cancelled or lapsed. The member's "+" pay button is white (`bg-fab`). New text and background pairs go into `contrast.test.ts` (WCAG AA).
 
 **Logo.** The wordmark (`components/Logo.tsx`) takes the primary colour, so it matches the buttons: green on light, lime on dark, with the "FOUNDATION" letters in the button's text colour. "BARAKAH" follows the text colour. On the dark brand panel of the sign-in screens add `logo-on-hero`, which keeps it lime in both themes. The app icon and splash screen stay lime.
+
+**Neutrals only come from these roles.** No Tailwind greys (`slate`, `gray`, `stone`) in a component: the warmth is in the tokens.
 
 **Sign-in screens.** Their brand panel is the logo's olive green (`hero-brand` on the panel: it swaps the `--hero-*` tokens to `--brand-panel*`), with lime icons. The form card has the resting `shadow-card` only.
 
@@ -89,7 +104,7 @@ Special cases: vote buttons take their colours from `lib/voteTone.ts` (alike unt
 
 ## Form fields
 
-One look: a lighter fill, a faint outline, the accent outline on focus and red when invalid.
+One shape for every field (`bg-field`, a faint outline from the look in force), the accent outline on focus and red when invalid.
 
 | Class | Use |
 | --- | --- |
@@ -105,7 +120,7 @@ Dates use `<DateInput>`, files use `<FilePicker>` (pick, drop or paste), on/off 
 
 | Part | Standard |
 | --- | --- |
-| Card | `rounded-lg border border-border bg-card shadow-card`, padding `p-4` (`sm:p-5`). Cashier: `<Card>` and `<CardHead>` |
+| Card | `rounded-lg border border-border bg-card shadow-card`, padding `p-4` (`sm:p-5`). Cashier: `<Card>` and `<CardHead>`. Always write the shadow: in the warm look it replaces the outline at rest (`--card-line`). Chosen, warning and hovered cards show their border colour in both looks |
 | Box inside a card | `rounded-md bg-soft p-3`; prefer a divider line to a box inside a box |
 | Dialog or sheet | `rounded-xl`; money and other confirmations use `<ConfirmSheet>`, cashier forms `<AdminDialog>` |
 | Chosen or hovered row | In a table inset in its card: `row-fill` on the `<tr>`, `aria-selected` when chosen. In a list: `rounded-md` with `bg-accent-soft` or `hover:bg-hover` |
@@ -135,9 +150,15 @@ Noto Sans Bengali, self-hosted. Weights: 400 text, 600 labels and buttons, 700 h
 
 Money and counts that line up use `tabular-nums`. Format amounts with `taka()`, dates with `fmtDate()`.
 
+## Icons and the cashier's columns
+
+The cashier menu, the dashboard, its task panel and the member app's bottom tab bar use **Phosphor** (`@phosphor-icons/react`): `regular` weight at rest, `duotone` for the chosen menu item or view and for icon chips. Other screens and controls still use the path icons of `Icon` / `Chip` (`components/ui.tsx`); do not mix both inside one component.
+
+From `lg` the cashier screens are up to three columns: the menu (folds to a 68px icon rail), the page, and on the dashboard the task panel (`pages/admin/ActionPanel.tsx`), a 56px icon bar at the right edge with a 320px panel that folds away. Anything waiting for a person arrives in that panel as a card; the page itself shows figures and lists. Both folds are remembered on the device.
+
 ## Elevation, spacing, touch
 
-- Two shadows: `shadow-card` (resting) and `shadow-lift` (hover, popovers, dialogs).
+- Two shadows: `shadow-card` (resting) and `shadow-lift` (hover, popovers, dialogs). Their values come from the look (`theme.css`). Fields and secondary buttons get theirs from their class.
 - Spacing follows the 4px steps: `gap-3` between cards, `gap-5` between page sections on desktop, `p-4` inside cards.
 - Tap targets are at least 44px (`h-11`); small buttons are the only exception.
 - Pages never scroll sideways; check at 360px.
@@ -145,6 +166,6 @@ Money and counts that line up use `tabular-nums`. Format amounts with `taka()`, 
 
 ## Checks
 
-`pnpm test` fails when a screen leaves the system: a corner or text size outside the scale, a fully rounded chip or padded button, another shadow, or a hand-made primary button. Fix the screen. Change the rule only when the system itself changes, and update this file and `docs/ASSUMPTIONS.md` with it.
+`pnpm test` fails when a screen leaves the system: a corner or text size outside the scale, a fully rounded chip or padded button, another shadow, a card without its shadow, or a hand-made primary button. Fix the screen. Change the rule only when the system itself changes, and update this file and `docs/ASSUMPTIONS.md` with it.
 
-Owner decisions behind this system: `docs/ASSUMPTIONS.md` 98, 133, 135, 137, 138.
+Owner decisions behind this system: `docs/ASSUMPTIONS.md` 98, 133, 135, 137, 138, 162.

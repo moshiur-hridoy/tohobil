@@ -144,7 +144,7 @@ function SummaryCard({ nav, assets }: { nav: NavResponse | undefined; assets: As
 
   if (!nav || !assets) {
     return (
-      <section className="rounded-lg border border-border bg-card p-5">
+      <section className="rounded-lg border border-border bg-card shadow-card p-5">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="mt-2.5 h-9 w-44" />
         <Skeleton className="mt-2 h-4 w-52" />
@@ -173,7 +173,7 @@ function SummaryCard({ nav, assets }: { nav: NavResponse | undefined; assets: As
   const barTotal = parts.reduce((sum, p) => sum + (p.paisa > 0n ? p.paisa : 0n), 0n);
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5" aria-label={t('assetsAdmin.netAssets')}>
+    <section className="rounded-lg border border-border bg-card shadow-card p-5" aria-label={t('assetsAdmin.netAssets')}>
       <div className="text-sm text-muted">{t('assetsAdmin.netAssets')}</div>
       <div className={`mt-1 text-figure-lg font-bold leading-[1.15] ${negClass(nav.net_assets_paisa)}`}>{taka(nav.net_assets_paisa)}</div>
       <div className="mt-1.5 text-sm text-muted">

@@ -52,7 +52,7 @@ export function SecurityFeedPage() {
         {groups.map((g) => (
           <section key={g.day}>
             <h2 className="px-1 pb-2 text-sm font-semibold text-muted">{dayTitle(g.day)}</h2>
-            <ul className="divide-y divide-border overflow-clip rounded-lg border border-border bg-card">
+            <ul className="divide-y divide-border overflow-clip rounded-lg border border-border bg-card shadow-card">
               {g.items.map((e) => {
                 const mine = e.member_code === me?.member_code;
                 return (

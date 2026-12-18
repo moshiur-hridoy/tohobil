@@ -173,7 +173,7 @@ export function HomePage() {
 
       <section className="grid grid-cols-2 gap-3">
         {mine?.status !== 'inactive' && <MyShareTile nav={nav.data} mine={mine} credit={myCredit} toPay={toPay} intro={intro} />}
-        <div className={`min-w-0 rounded-lg border border-border bg-card p-3.5 ${mine?.status === 'inactive' ? 'col-span-2' : ''}`}>
+        <div className={`min-w-0 rounded-lg border border-border bg-card shadow-card p-3.5 ${mine?.status === 'inactive' ? 'col-span-2' : ''}`}>
           <Chip tone="bg-blue-bg text-blue" d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5" />
           <h2 className="mt-2.5 text-meta font-normal text-muted">{t('home.myCapital')}</h2>
           <p className="mt-0.5 text-heading font-bold [overflow-wrap:anywhere]">{mine && myCredit !== null ? <AnimatedTaka paisa={BigInt(mine.capital_paisa) - myCredit} intro={intro} /> : '…'}</p>
@@ -182,7 +182,7 @@ export function HomePage() {
         </div>
         {/* Charity balance (18.2): fines and riba are donated at year end, never fund income */}
         {enabled('feature_charity') && (
-        <div className="col-span-2 rounded-lg border border-border bg-card px-3.5 py-3">
+        <div className="col-span-2 rounded-lg border border-border bg-card shadow-card px-3.5 py-3">
           <div className="flex items-center gap-3">
             <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
             <h2 className="flex-1 text-meta font-normal text-muted">{t('home.charityToDonate')}</h2>
@@ -198,7 +198,7 @@ export function HomePage() {
       </section>
 
       {isAuditor && waitingApprovals > 0 && (
-        <Link to="/approvals" className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-foreground">
+        <Link to="/approvals" className="flex items-center gap-3 rounded-lg border border-border bg-card shadow-card p-3.5 text-foreground">
           <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M5 12l4 4 10-10" />
           <div className="min-w-0 flex-1">
             <div className="text-base font-bold">{t('home.approvalsWaiting', { count: waitingApprovals })}</div>
@@ -209,7 +209,7 @@ export function HomePage() {
       )}
 
       {nextMeeting?.date && nextMeeting.time && (
-        <section className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5" aria-labelledby="home-meeting">
+        <section className="flex items-center gap-3 rounded-lg border border-border bg-card shadow-card p-3.5" aria-labelledby="home-meeting">
           <Chip tone="bg-blue-bg text-blue" size={40} iconSize={22} d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3" />
           <div className="min-w-0 flex-1">
             <h2 id="home-meeting" className="text-meta font-normal text-muted">{t('meetings.nextMeeting')}</h2>
@@ -260,7 +260,7 @@ function FundCard({ nav, intro }: { nav: NavResponse | undefined; intro: boolean
       ] as const).filter(([, paisa]) => paisa !== 0n)
     : [];
   return (
-    <Link to="/assets" className="block rounded-lg border border-border bg-card p-3.5 text-foreground">
+    <Link to="/assets" className="block rounded-lg border border-border bg-card shadow-card p-3.5 text-foreground">
       <div className="flex items-center gap-2.5">
         <Chip tone="bg-accent-soft text-accent" d="M3 17l6-6 4 4 8-8 M15 7h6v6" />
         <h2 className="flex-1 text-meta font-normal text-muted">{t('home.fundNetAssets')}</h2>
@@ -332,7 +332,7 @@ function MyShareTile({ nav, mine, credit, toPay, intro }: { nav: NavResponse | u
   const gain = value === null ? 0n : value - capital;
   const percent = profitPercent(gain, capital);
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-card p-3.5">
+    <div className="min-w-0 rounded-lg border border-border bg-card shadow-card p-3.5">
       <Chip tone="bg-ok-bg text-ok" d="M12 2v20 M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
       <h2 className="mt-2.5 text-meta font-normal text-muted">{t('home.myShareValue')}</h2>
       {value === null ? (
@@ -427,7 +427,7 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
   );
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card" aria-labelledby="home-everyone">
+    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-card" aria-labelledby="home-everyone">
       <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
         <Chip tone="bg-accent-soft text-accent" d="M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1 M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M20 20v-1a4 4 0 0 0-3-3.8 M16 4.2a3.5 3.5 0 0 1 0 6.6" />
         <h2 id="home-everyone" className="min-w-0 flex-1 text-base font-bold">{t('home.everyoneInMonth')}</h2>

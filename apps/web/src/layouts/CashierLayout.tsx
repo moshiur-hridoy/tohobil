@@ -2,7 +2,12 @@ import { useFeatures } from '../lib/features';
 import { usesPinStepUp } from '@barakah/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Icon } from '../components/ui';
+import {
+  ArrowLeftIcon, BellIcon, BookOpenIcon, CalendarCheckIcon, CalendarDotsIcon, ChartBarIcon,
+  CheckSquareOffsetIcon, DeviceMobileIcon, GavelIcon, GearSixIcon, HandCoinsIcon, HardDrivesIcon, HeartIcon, ListIcon,
+  LockKeyIcon, ScalesIcon, SidebarSimpleIcon, SignOutIcon, SquaresFourIcon, StackIcon, StorefrontIcon, TableIcon,
+  UsersThreeIcon, WalletIcon, XIcon, type Icon as PhosphorIcon,
+} from '@phosphor-icons/react';
 import { Link, Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
@@ -15,11 +20,11 @@ import { PushPrompt } from '../components/PushPrompt';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 import { OwnerConflictBanner } from '../components/OwnerConflictBanner';
-import { Wordmark } from '../components/Logo';
+import { AppIcon, Wordmark } from '../components/Logo';
 import { PrivacyToggle } from '../components/PrivacyToggle';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { LanguageToggle } from '../components/LanguageToggle';
-import { useHiddenNav } from '../lib/navPrefs';
+import { useHiddenNav, useStoredFlag } from '../lib/navPrefs';
 
 /** [route, i18n key]: every admin page, for the nav (route labels) and the settings page. */
 export const ADMIN_NAV = [
@@ -45,25 +50,25 @@ export const ADMIN_NAV = [
 
 type AdminRoute = (typeof ADMIN_NAV)[number][0];
 
-const ADMIN_NAV_META: Record<AdminRoute, { icon: string }> = {
-  '/admin': { icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
-  '/admin/matrix': { icon: 'M4 5h16v14H4zM4 10h16M10 5v14' },
-  '/admin/payments': { icon: 'M3 7h18v12H3zM3 11h18M16 15h2' },
-  '/admin/ledger': { icon: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11' },
-  '/admin/members': { icon: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .7 3.5 2.4 3.5 5.5' },
-  '/admin/proposals': { icon: 'M4 4h16v16H4zM9 12l2 2 4-4' },
-  '/admin/meetings': { icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3' },
-  '/admin/assets': { icon: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
-  '/admin/rent': { icon: 'M3 21h18M5 21V10l7-4 7 4v11M9 21v-6h6v6' },
-  '/admin/obligations': { icon: 'M4 7h16v12H4zM4 11h16M8 15h3' },
-  '/admin/settlements': { icon: 'M12 3v18M7 8l5-5 5 5M5 21h14' },
-  '/admin/notifications': { icon: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4' },
-  '/admin/reconcile': { icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4' },
-  '/admin/reports': { icon: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6' },
-  '/admin/rules': { icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' },
-  '/admin/charity': { icon: 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z' },
-  '/admin/settings': { icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4' },
-  '/admin/system': { icon: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.01M7 16.5h.01' },
+const ADMIN_NAV_META: Record<AdminRoute, PhosphorIcon> = {
+  '/admin': SquaresFourIcon,
+  '/admin/matrix': TableIcon,
+  '/admin/payments': WalletIcon,
+  '/admin/ledger': BookOpenIcon,
+  '/admin/members': UsersThreeIcon,
+  '/admin/proposals': CheckSquareOffsetIcon,
+  '/admin/meetings': CalendarDotsIcon,
+  '/admin/assets': StackIcon,
+  '/admin/rent': StorefrontIcon,
+  '/admin/obligations': CalendarCheckIcon,
+  '/admin/settlements': HandCoinsIcon,
+  '/admin/notifications': BellIcon,
+  '/admin/reconcile': ScalesIcon,
+  '/admin/reports': ChartBarIcon,
+  '/admin/rules': GavelIcon,
+  '/admin/charity': HeartIcon,
+  '/admin/settings': GearSixIcon,
+  '/admin/system': HardDrivesIcon,
 };
 
 const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
@@ -85,28 +90,21 @@ const NAV_GROUPS: { titleKey: string; routes: AdminRoute[] }[] = [
   },
 ];
 
-const TOTP_ICON = 'M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z';
-const BACK_ICON = 'M19 12H5M11 18l-6-6 6-6';
-const PHONE_ICON = 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2';
-const MENU_ICON = 'M4 7h16M4 12h16M4 17h16';
-const CLOSE_ICON = 'M6 6l12 12M18 6L6 18';
-const LOGOUT_ICON = 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11';
+const itemClass = (isActive: boolean, rail: boolean) =>
+  `relative flex items-center gap-3 rounded-lg text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+    rail ? 'mx-auto h-11 w-11 justify-center' : 'px-3 py-2'
+  } ${isActive ? 'bg-accent-soft font-bold text-accent' : 'text-foreground hover:bg-hover'}`;
 
 /** Links that live outside /admin (the authenticator setup page is shared with the member side). */
-function ExtraLink({ to, label, icon, compact = false }: { to: string; label: string; icon: string; compact?: boolean }) {
+function ExtraLink({ to, label, icon: IconFor, compact = false, rail = false }: { to: string; label: string; icon: PhosphorIcon; compact?: boolean; rail?: boolean }) {
   return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${compact ? 'whitespace-nowrap' : ''} ${
-          isActive ? 'bg-accent-soft font-bold text-accent' : 'text-foreground hover:bg-hover'
-        }`
-      }
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={icon} />
-      </svg>
-      <span>{label}</span>
+    <NavLink to={to} title={rail ? label : undefined} aria-label={rail ? label : undefined} className={({ isActive }) => `${itemClass(isActive, rail)} ${compact ? 'whitespace-nowrap' : ''}`}>
+      {({ isActive }) => (
+        <>
+          <IconFor size={20} weight={isActive ? 'duotone' : 'regular'} aria-hidden="true" />
+          {!rail && <span>{label}</span>}
+        </>
+      )}
     </NavLink>
   );
 }
@@ -178,56 +176,94 @@ export function CashierLayout() {
   const usesAuthenticator = !!me && !usesPinStepUp(me.roles);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // The desktop sidebar folded down to its icons (kept on this device).
+  const [rail, setRail] = useStoredFlag('barakah.navRail', () => false);
+  const railLabel = t(rail ? 'admin.nav.expand' : 'admin.nav.collapse');
   // On a phone the pages are inside the menu, so its button carries their "needs action" dot.
   const menuAttention = ADMIN_NAV.some(([to]) => attention[to] && visible(to) && !hidden.has(to));
 
-  const navGroups = (onPick?: () => void) => (
+  const navGroups = (onPick?: () => void, folded = false) => (
     <div onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onPick?.(); }}>
       {NAV_GROUPS.filter((group) => group.routes.some((to) => visible(to) && !hidden.has(to))).map((group) => (
-        <div key={group.titleKey}>
-          <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">
-            {t(group.titleKey)}
-          </div>
+        <div key={group.titleKey} role="group" aria-label={t(group.titleKey)}>
+          {folded ? (
+            <div aria-hidden="true" className="mx-3 my-2 h-px bg-border" />
+          ) : (
+            <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t(group.titleKey)}
+            </div>
+          )}
           {group.routes.filter((to) => visible(to) && !hidden.has(to)).map((to) => (
             <SidebarLink
               key={to}
               to={to}
               label={t(labelForRoute(to))}
-              icon={ADMIN_NAV_META[to].icon}
+              icon={ADMIN_NAV_META[to]}
               badge={badgeFor(to)}
               dot={attention[to] ?? false}
+              rail={folded}
             />
           ))}
         </div>
       ))}
       {usesAuthenticator && (
         <div>
-          <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{t('totp.title')}</div>
-          <ExtraLink to="/totp" label={t('totp.title')} icon={TOTP_ICON} />
+          {folded ? (
+            <div aria-hidden="true" className="mx-3 my-2 h-px bg-border" />
+          ) : (
+            <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{t('totp.title')}</div>
+          )}
+          <ExtraLink to="/totp" label={t('totp.title')} icon={LockKeyIcon} rail={folded} />
         </div>
       )}
     </div>
   );
 
+  const railToggle = (
+    <button
+      type="button"
+      onClick={() => setRail(!rail)}
+      aria-label={railLabel}
+      aria-expanded={!rail}
+      title={railLabel}
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <SidebarSimpleIcon size={20} aria-hidden="true" />
+    </button>
+  );
+
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Sidebar (desktop, 1024px and above) */}
-      <aside className="sticky top-0 hidden h-screen w-64 flex-col border-r border-border bg-card lg:flex">
-        <div className="flex flex-col gap-4 p-4">
-          <h1 className="px-1 pt-1">
-            <Wordmark className="h-auto w-32" title={t('app.shortName')} />
-          </h1>
-          <ProfileCard />
-        </div>
+      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card lg:flex ${rail ? 'w-[68px]' : 'w-64'}`}>
+        {rail ? (
+          <div className="flex flex-col items-center gap-2 py-3">
+            <h1><AppIcon size={32} /><span className="sr-only">{t('app.shortName')}</span></h1>
+            {railToggle}
+            <ProfileCard rail />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <h1 className="px-1 pt-1">
+                <Wordmark className="h-auto w-32" title={t('app.shortName')} />
+              </h1>
+              {railToggle}
+            </div>
+            <ProfileCard />
+          </div>
+        )}
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
-          {navGroups()}
+        <nav aria-label={t('nav.menu')} className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-2 pb-4">
+          {navGroups(undefined, rail)}
         </nav>
-        <Link to="/menu/whats-new" className="border-t border-border px-4 pt-2 text-xs text-muted hover:text-foreground">
-          {t('whatsNew.version', { version: localDigits(APP_VERSION) })} · {t('whatsNew.title')}
-        </Link>
-        <div className="flex items-center gap-1 p-2">
-          <LogoutButton />
+        {!rail && (
+          <Link to="/menu/whats-new" className="border-t border-border px-4 pt-2 text-xs text-muted hover:text-foreground">
+            {t('whatsNew.version', { version: localDigits(APP_VERSION) })} · {t('whatsNew.title')}
+          </Link>
+        )}
+        <div className={`flex items-center gap-1 p-2 ${rail ? 'flex-col border-t border-border' : ''}`}>
+          <LogoutButton rail={rail} />
           <LanguageToggle />
           <PrivacyToggle />
           <ThemeToggle />
@@ -237,14 +273,14 @@ export function CashierLayout() {
       {/* Phone top bar: stays put while the page scrolls, so the way back and the full menu are always in reach. */}
       <header className="sticky top-0 z-30 border-b border-border bg-card lg:hidden">
         <div className="flex items-center justify-between gap-2 p-2">
-          <ExtraLink to="/home" label={t('admin.backToMember')} icon={BACK_ICON} compact />
+          <ExtraLink to="/home" label={t('admin.backToMember')} icon={ArrowLeftIcon} compact />
           <button
             type="button"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
             className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-hover"
           >
-            <Icon d={menuOpen ? CLOSE_ICON : MENU_ICON} size={20} />
+            {menuOpen ? <XIcon size={20} aria-hidden="true" /> : <ListIcon size={20} aria-hidden="true" />}
             <span>{t('nav.menu')}</span>
             {menuAttention && (
               <span role="status" aria-label={t('admin.nav.needsAction')} className="h-2 w-2 shrink-0 rounded-full bg-ok" />
@@ -279,7 +315,7 @@ export function CashierLayout() {
 }
 
 /** Ends the session on this device (same as the member menu), then back to the sign-in screen. */
-function LogoutButton() {
+function LogoutButton({ rail = false }: { rail?: boolean }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -287,17 +323,17 @@ function LogoutButton() {
     <button
       type="button"
       onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
-      className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm text-bad transition-colors hover:bg-bad-bg min-w-0 flex-1`}
+      aria-label={rail ? t('menu.logout') : undefined}
+      title={rail ? t('menu.logout') : undefined}
+      className={`flex items-center gap-3 rounded-md text-sm text-bad transition-colors hover:bg-bad-bg ${rail ? 'h-10 w-10 justify-center' : 'min-w-0 flex-1 px-3 py-2'}`}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={LOGOUT_ICON} />
-      </svg>
-      <span>{t('menu.logout')}</span>
+      <SignOutIcon size={20} aria-hidden="true" />
+      {!rail && <span>{t('menu.logout')}</span>}
     </button>
   );
 }
 
-function ProfileCard() {
+function ProfileCard({ rail = false }: { rail?: boolean }) {
   const { t } = useTranslation();
   const { me } = useAuth();
   useSyncPush(!!me);
@@ -317,6 +353,20 @@ function ProfileCard() {
       ? t('roles.auditor')
       : t('roles.member');
 
+  // Folded, the initials are the way back to the member app.
+  if (rail) {
+    return (
+      <Link
+        to="/home"
+        aria-label={`${me?.full_name ?? ''} · ${t('admin.backToMember')}`}
+        title={`${me?.full_name ?? ''} · ${t('admin.backToMember')}`}
+        className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {initials}
+      </Link>
+    );
+  }
+
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border bg-background p-2.5">
       <div className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent">
@@ -332,7 +382,7 @@ function ProfileCard() {
         title={t('admin.backToMember')}
         className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-accent outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Icon d={PHONE_ICON} size={20} />
+        <DeviceMobileIcon size={20} aria-hidden="true" />
       </Link>
     </div>
   );
@@ -341,55 +391,40 @@ function ProfileCard() {
 function SidebarLink({
   to,
   label,
-  icon,
+  icon: IconFor,
   badge = 0,
   dot = false,
+  rail = false,
 }: {
   to: AdminRoute;
   label: string;
-  icon: string;
+  icon: PhosphorIcon;
   badge?: number;
   /** Something on the page is waiting for action: a green dot (the count badge wins when both apply). */
   dot?: boolean;
+  /** Icon only; the name is in the tooltip and the badge sits on the icon's corner. */
+  rail?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <NavLink
-      to={to}
-      end={to === '/admin'}
-      className={({ isActive }) =>
-        `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-          isActive
-            ? 'bg-accent-soft font-bold text-accent'
-            : 'text-foreground hover:bg-hover'
-        }`
-      }
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d={icon} />
-      </svg>
-      <span className="flex-1">{label}</span>
-      {badge > 0 && (
-        <span
-          role="status"
-          aria-label={t('votes.openCount', { count: badge })}
-          className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-bad px-1 text-2xs font-bold leading-none text-on-bad"
-        >
-          {badge}
-        </span>
-      )}
-      {dot && badge === 0 && (
-        <span role="status" aria-label={t('admin.nav.needsAction')} className="h-2 w-2 shrink-0 rounded-full bg-ok" />
+    <NavLink to={to} end={to === '/admin'} title={rail ? label : undefined} className={({ isActive }) => itemClass(isActive, rail)}>
+      {({ isActive }) => (
+        <>
+          <IconFor size={20} weight={isActive ? 'duotone' : 'regular'} aria-hidden="true" />
+          <span className={rail ? 'sr-only' : 'flex-1'}>{label}</span>
+          {badge > 0 && (
+            <span
+              role="status"
+              aria-label={t('votes.openCount', { count: badge })}
+              className={`grid h-[18px] min-w-[18px] place-items-center rounded-full bg-bad px-1 text-2xs font-bold leading-none text-on-bad ${rail ? 'absolute right-0 top-0' : ''}`}
+            >
+              {badge}
+            </span>
+          )}
+          {dot && badge === 0 && (
+            <span role="status" aria-label={t('admin.nav.needsAction')} className={`h-2 w-2 shrink-0 rounded-full bg-ok ${rail ? 'absolute right-1.5 top-1.5' : ''}`} />
+          )}
+        </>
       )}
     </NavLink>
   );

@@ -248,6 +248,8 @@
       "obligations": "দায় ও কিস্তি",
       "settlements": "সেটেলমেন্ট ও পরিশোধ",
       "needsAction": "কাজ বাকি আছে",
+      "collapse": "মেনু গুটিয়ে রাখুন",
+      "expand": "মেনু খুলুন",
       "meetings": "মিটিং"
     },
     "backToMember": "সদস্য অ্যাপ"
@@ -1074,6 +1076,10 @@
     "show": "টাকার অঙ্ক দেখান"
   },
   "theme": {
+    "look": "রঙের ধরন",
+    "lookWarm": "ক্রিম",
+    "lookCool": "ধূসর",
+    "lookHint": "শুধু এই ডিভাইসে বদলাবে",
     "toDark": "ডার্ক মোডে যান",
     "toLight": "লাইট মোডে যান"
   },
@@ -1125,6 +1131,8 @@
   "adminDash": {
     "today": "আজ {{date}}",
     "netAssetsHint": "ফান্ডের নিজের নগদ আর বিনিয়োগের সর্বশেষ মূল্য, অন্যের পাওনা বাদ দিয়ে। সদস্যরা অ্যাপে এই একই মোট দেখেন; সদস্যদের অগ্রিম এর মধ্যে ধরা আছে",
+    "perShare": "প্রতি শেয়ার {{value}}",
+    "perShareAdvance": "প্রতি শেয়ারের হিসাবে সদস্যদের অগ্রিম ধরা হয়নি",
     "cashAndBank": "নগদ ও ব্যাংক",
     "assetsAtValue": "বিনিয়োগ (সর্বশেষ মূল্যে)",
     "assetsCostGain": "কেনা হয়েছিল {{cost}}-এ · {{gain}}",
@@ -1156,11 +1164,11 @@
     "charityBalance": "জমে থাকা দানের টাকা",
     "charityHint": "জরিমানা ও সুদ থেকে · তহবিলের সম্পদ নয়",
     "membersTitle": "সদস্যদের অবস্থা",
-    "membersSub": "{{period}} · {{paid}}/{{total}} জন পরিশোধিত",
+    "membersSub": "{{period}} · {{paid}}/{{total}} জন পুরো পরিশোধিত · {{partial}} জন আংশিক",
     "filterAll": "সব",
     "filterOverdue": "বকেয়া",
     "filterPending": "যাচাইয়ে",
-    "filterPaid": "পরিশোধিত",
+    "filterPaid": "পুরো পরিশোধিত",
     "filterLabel": "সদস্য বাছাই",
     "colMember": "সদস্য",
     "colDue": "দেয়",
@@ -1188,7 +1196,27 @@
     "daysAgo": "{{n}} দিন আগে",
     "ledgerEntries": "{{n}}টি এন্ট্রি ঠিক",
     "ledgerBroken": "সমস্যা পাওয়া গেছে",
-    "safetyMore": "সিস্টেমের অবস্থা দেখুন"
+    "safetyMore": "সিস্টেমের অবস্থা দেখুন",
+    "panelAll": "সব কাজ",
+    "panelVote": "চলমান ভোট",
+    "panelVerify": "যাচাই ও অনুমোদন",
+    "panelExecute": "কার্যকর বাকি প্রস্তাব",
+    "panelArrears": "বকেয়া",
+    "panelLabel": "কাজের প্যানেল",
+    "panelOpen": "প্যানেল খুলুন",
+    "panelClose": "প্যানেল গুটিয়ে রাখুন",
+    "panelItem": "{{label}} ({{n}})",
+    "panelNothing": "এই ভাগে কিছু বাকি নেই।",
+    "inHand": "আপনার হাতে",
+    "watch": "নজরে রাখুন",
+    "verifyAction": "যাচাই করুন",
+    "openAction": "খুলুন",
+    "executeAction": "কার্যকর করুন",
+    "executeSub": "অনুমোদিত, এখনো কার্যকর হয়নি",
+    "matrixAction": "ম্যাট্রিক্সে দেখুন",
+    "moreItems": "আরও {{n}}টি দেখুন",
+    "filterPartial": "আংশিক",
+    "stillDue": "এ মাসে বাকি {{amount}}"
   },
   "matrixPage": {
     "title": "ম্যাট্রিক্স",

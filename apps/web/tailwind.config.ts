@@ -41,6 +41,8 @@ export default {
         'card-foreground': 'var(--card-foreground)',
         hover: 'var(--hover)',
         soft: 'var(--soft)',
+        control: 'var(--control)',
+        field: 'var(--field)',
         edge: 'var(--edge)',
         'ok-bg': 'var(--ok-bg)',
         'warn-bg': 'var(--warn-bg)',
@@ -61,9 +63,9 @@ export default {
         ring: 'var(--ring)',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(15,27,22,0.04)',
-        // hover lift for clickable cards; dark enough to read on the dark surfaces too
-        lift: '0 12px 28px -14px rgba(0,0,0,0.45)',
+        card: 'var(--shadow-card)',
+        // hover lift for clickable cards, popovers and dialogs
+        lift: 'var(--shadow-lift)',
       },
       // the type scale beyond Tailwind's own xs/sm/base/lg/xl (DESIGN.md); size only, no line height
       fontSize: {

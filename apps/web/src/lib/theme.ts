@@ -22,6 +22,29 @@ export function setTheme(theme: Theme): void {
   syncStatusBar();
 }
 
+/**
+ * The colour style, apart from light and dark: the warm cream one (default) or the cool grey one
+ * (styles/theme.css, `data-look`). Like the theme it belongs to this device, not to the account.
+ */
+export type Look = 'warm' | 'cool';
+
+const LOOK_KEY = 'barakah.look';
+
+export function currentLook(): Look {
+  return document.documentElement.dataset['look'] === 'cool' ? 'cool' : 'warm';
+}
+
+/** Applies and remembers the choice (storage may be blocked: the choice then lasts until reload). */
+export function setLook(look: Look): void {
+  document.documentElement.dataset['look'] = look;
+  try {
+    localStorage.setItem(LOOK_KEY, look);
+  } catch {
+    // private window or blocked storage
+  }
+  syncStatusBar();
+}
+
 /** Which colour token is at the top of the screen: the page background, or the dark brand band of the sign-in screens. */
 type StatusBarTop = 'background' | 'brand-panel';
 let statusBarTop: StatusBarTop = 'background';

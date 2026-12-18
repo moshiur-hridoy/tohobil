@@ -22,6 +22,7 @@ import { parseAmountInput } from '../../lib/money';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { ProposalDetail } from '../../lib/types';
 import { FORM_TYPES, ProposalFields, buildPayload, emptyForm, type FormState } from './proposalForms';
+import { RemindButton } from '../../components/RemindButton';
 
 const CREATE_TYPES: ProposalType[] = FORM_TYPES;
 
@@ -396,39 +397,6 @@ function CloseEarlyButton({ id, onDone, canClose }: { id: string; onDone: () => 
         <p className="text-muted">{t('proposal.closeEarlyBody')}</p>
       </ConfirmSheet>
     </>
-  );
-}
-
-/** Pushes a reminder to everyone who has not voted yet; the server sends each member at most one a day. */
-function RemindButton({ id, count }: { id: string; count: number }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [done, setDone] = useState<number | null>(null);
-  return (
-    <div className="mb-2">
-      <button type="button" className={BTN_SM} onClick={() => setOpen(true)}>
-        <Icon d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0" size={16} />
-        {t('proposal.remind')}
-      </button>
-      {done !== null && (
-        <p role="status" className="mt-1.5 text-xs text-ok">
-          {done > 0 ? t('proposal.remindDone', { n: formatCount(done) }) : t('proposal.remindNone')}
-        </p>
-      )}
-      <ConfirmSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={t('proposal.remindTitle')}
-        confirmLabel={t('proposal.remindSend')}
-        onConfirm={async () => {
-          const res = await api<{ reminded: number }>(`/proposals/${id}/remind`, { method: 'POST' });
-          setDone(res.reminded);
-          setOpen(false);
-        }}
-      >
-        <p className="text-muted">{t('proposal.remindBody', { n: formatCount(count) })}</p>
-      </ConfirmSheet>
-    </div>
   );
 }
 

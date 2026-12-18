@@ -7,12 +7,19 @@
     var t = localStorage.getItem('barakah.theme');
     if (t === 'light' || t === 'dark') root.dataset.theme = t;
   } catch (e) {}
-  // The phone's status bar (meta theme-color, above in index.html) in the dark background before the
+  // The saved colour style (warm by default, or cool), before the first paint too.
+  try {
+    if (localStorage.getItem('barakah.look') === 'cool') root.dataset.look = 'cool';
+  } catch (e) {}
+  // The phone's status bar (meta theme-color, above in index.html) in the page background before the
   // first paint; src/lib/theme.ts keeps it in step from then on.
   try {
     var dark = root.dataset.theme === 'dark' ||
       (root.dataset.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0e0f13');
+    var cool = root.dataset.look === 'cool';
+    // index.html already carries the warm light colour
+    var bar = dark ? (cool ? '#0e0f13' : '#000000') : cool ? '#f6f7f9' : null;
+    if (bar) document.querySelector('meta[name="theme-color"]').setAttribute('content', bar);
   } catch (e) {}
   // The animated splash (#splash, public/splash.css) only when opened from the app icon: the
   // installed PWA or the Android app. `?splash` previews it in a browser tab, and the tab keeps

@@ -12,6 +12,7 @@ import { downloadFile } from '../../lib/download';
 import { APP_VERSION } from '../../lib/changelog';
 import { localDigits } from '../../lib/format';
 import { setPrivate, usePrivacy } from '../../lib/privacy';
+import { LookPicker } from '../../components/LookPicker';
 import { currentTheme, setTheme, type Theme } from '../../lib/theme';
 import { PushRow } from '../../components/PushRow';
 import { Avatar, PhotoSheet, useMyPhoto } from '../../components/MemberPhoto';
@@ -19,9 +20,9 @@ import type { DeviceRow } from './DevicesPage';
 
 /** The fund's first year; the chips run from here to next year. */
 const FIRST_YEAR = 2026;
-const CARD = 'overflow-clip rounded-lg border border-border bg-card p-4';
+const CARD = 'overflow-clip rounded-lg border border-border bg-card shadow-card p-4';
 /** A card holding several rows separated by thin lines. */
-const GROUP = 'divide-y divide-border overflow-clip rounded-lg border border-border bg-card';
+const GROUP = 'divide-y divide-border overflow-clip rounded-lg border border-border bg-card shadow-card';
 const ROW = 'flex min-h-14 items-center gap-3 px-4 py-3';
 const CHEVRON = 'M9 6l6 6-6 6';
 /** Neutral tile for the icon at the start of a settings row. */
@@ -29,6 +30,7 @@ const ROW_ICON = 'bg-soft text-ink2';
 const ICONS = {
   eyeOff: 'M3 3l18 18 M10.6 10.6a2 2 0 002.8 2.8 M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a13 13 0 01-2.7 3.7 M6.6 6.6C4.3 8 2.8 10.2 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.5 4.8-1.3',
   moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+  palette: 'M12 3a9 9 0 100 18c1.1 0 1.8-.8 1.8-1.7 0-1.2-1.3-1.5-1.3-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 004-4C21 6.6 17 3 12 3z M7.5 11h.01 M10.5 7.5h.01 M15 8h.01',
   key: 'M15 7a2 2 0 012 2 M15 3a6 6 0 11-5.2 9L3 18.8V21h3v-2h2v-2h2l1.8-1.8A6 6 0 0115 3z',
   shield: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z M9 12l2 2 4-4',
   phone: 'M7 2h10a1 1 0 011 1v18a1 1 0 01-1 1H7a1 1 0 01-1-1V3a1 1 0 011-1z M11 18h2',
@@ -86,7 +88,7 @@ export function MenuPage() {
 
       {/* Cashier and auditor reach the admin pages from a phone too (the auditor may have no computer). */}
       {privileged && (
-        <Link to="/admin" className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-foreground">
+        <Link to="/admin" className="flex items-center gap-3 rounded-lg border border-border bg-card shadow-card p-3.5 text-foreground">
           <Chip tone="bg-accent-soft text-accent" size={40} iconSize={22} d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{t('menu.adminPanel')}</span>
@@ -103,7 +105,7 @@ export function MenuPage() {
           <Link
             key={x.to}
             to={x.to}
-            className={`flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-foreground ${i === tiles.length - 1 && tiles.length % 2 === 1 ? 'col-span-2' : ''}`}
+            className={`flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card shadow-card p-3.5 text-foreground ${i === tiles.length - 1 && tiles.length % 2 === 1 ? 'col-span-2' : ''}`}
           >
             <Chip tone={x.tone} d={x.d} size={40} iconSize={22} />
             <span className="min-w-0 break-words text-sm font-semibold leading-snug">{x.label}</span>
@@ -135,6 +137,11 @@ export function MenuPage() {
               }}
               label={t('menu.darkMode')}
             />
+          </div>
+          <div className={ROW + ' flex-wrap'}>
+            <Chip tone={ROW_ICON} d={ICONS.palette} />
+            <p className="min-w-0 flex-1 font-medium">{t('theme.look')}</p>
+            <LookPicker />
           </div>
           <PushRow className="px-4 py-3" />
           <LinkRow to="/menu/pin" icon={ICONS.key} label={t('pinChange.title')} />
@@ -170,7 +177,7 @@ export function MenuPage() {
       <button
         type="button"
         onClick={() => setLogoutOpen(true)}
-        className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card font-semibold text-bad"
+        className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card shadow-card font-semibold text-bad"
       >
         <Icon d="M9 4H5v16h4 M16 8l4 4-4 4 M20 12H9" size={18} />
         {t('menu.logout')}

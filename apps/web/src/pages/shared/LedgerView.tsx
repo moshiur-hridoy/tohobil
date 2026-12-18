@@ -334,7 +334,7 @@ export function LedgerView({ variant, children }: { variant: 'member' | 'admin';
       ) : (
         <ul className="space-y-2">
           {rows.map((r) => (
-            <li key={r.seq} className={`rounded-lg border border-border p-3.5 ${r.open_objections > 0 ? 'bg-bad-bg' : 'bg-card'}`}>
+            <li key={r.seq} className={`rounded-lg border border-border p-3.5 shadow-card ${r.open_objections > 0 ? 'bg-bad-bg' : 'bg-card'}`}>
               <EntryBody
                 r={r}
                 details

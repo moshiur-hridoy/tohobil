@@ -15,7 +15,7 @@ export function WhatsNewPage() {
       <PageHeader title={t('whatsNew.title')} subtitle={t('whatsNew.current', { version: localDigits(APP_VERSION) })} back="/menu" />
       <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
         {RELEASES.map((r) => (
-          <section key={r.version} className="rounded-lg border border-border bg-card p-4">
+          <section key={r.version} className="rounded-lg border border-border bg-card shadow-card p-4">
             <h2 className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-lg font-bold">{t('whatsNew.version', { version: localDigits(r.version) })}</span>
               <span className="text-sm text-muted">{fmtDate(r.date)}</span>

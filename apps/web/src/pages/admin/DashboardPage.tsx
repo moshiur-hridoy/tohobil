@@ -1,13 +1,14 @@
 import { useFeatures } from '../../lib/features';
 import { useState, type ReactNode } from 'react';
+import { CaretRightIcon, ChartLineUpIcon, CoinsIcon, FlagIcon, PiggyBankIcon, ShieldCheckIcon, TableIcon, WalletIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import * as Tabs from '@radix-ui/react-tabs';
 import { NAV_CASH_ACCOUNTS, NAV_DEDUCTION_ACCOUNTS, navDeduction } from '@barakah/shared';
-import { Chip, Icon } from '../../components/ui';
 import { Avatar } from '../../components/MemberPhoto';
-import { AdminHeader, AdminPage, BTN_PRIMARY, BTN_SECONDARY, Card } from '../../components/admin';
+import { AdminHeader, BTN_PRIMARY, BTN_SECONDARY, Card } from '../../components/admin';
+import { ActionPanel } from './ActionPanel';
 import { Skeleton } from '../../components/Skeleton';
 import { LoadError } from '../../components/StateViews';
 import { StatusPill } from '../../components/StatusPill';
@@ -26,20 +27,14 @@ const TABLE_ROWS = 8;
 /** The offline copy is a monthly task (systemStatus.offlineHint); older than this is flagged. */
 const OFFLINE_COPY_MAX_DAYS = 31;
 
-const ICONS = {
-  trend: 'M3 17l6-6 4 4 8-9M15 6h6v6',
-  alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5M12 16v.01',
-  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
-  wallet: 'M3 7h18v12H3zM3 11h18M16 15h2',
-  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
-  flag: 'M12 3l10 18H2zM12 10v5M12 18v.01',
-  vote: 'M4 4h16v16H4zM9 12l2 2 4-4',
-  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
-  grid: 'M4 5h16v14H4zM4 10h16M10 5v14',
-  check: 'M5 12l5 5 9-10',
-  chevron: 'M9 5l7 7-7 7',
-} as const;
+/** A rounded tile behind a duotone icon; `tone` is a bg + text colour pair. */
+function IconChip({ tone, icon: IconFor, size = 36 }: { tone: string; icon: PhosphorIcon; size?: number }) {
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-lg ${tone}`} style={{ width: size, height: size }}>
+      <IconFor size={Math.round(size * 0.58)} weight="duotone" aria-hidden="true" />
+    </span>
+  );
+}
 
 /** "2026-10" plus `n` months (n may be negative), as "YYYY-MM". */
 function addMonths(period: string, n: number): string {
@@ -63,7 +58,6 @@ interface SystemStatus {
 
 /** Every number here is computed from the API; nothing on this page is typed in (spec 19.5). */
 export function AdminDashboard() {
-  const { enabled } = useFeatures();
   const { t } = useTranslation();
   const today = todayDhaka();
   const period = today.slice(0, 7);
@@ -76,6 +70,7 @@ export function AdminDashboard() {
   const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => api<Page<ApprovalRow>>(`/approvals?status=pending&limit=${ALL}`) });
   const objections = useQuery({ queryKey: ['objections', 'open'], queryFn: () => api<Page<ObjectionRow>>(`/objections?status=open&limit=${ALL}`) });
   const votes = useQuery({ queryKey: ['proposals', 'dashboard', 'open'], queryFn: () => api<Page<ProposalSummary>>(`/proposals?status=open&limit=${ALL}`) });
+  const approved = useQuery({ queryKey: ['proposals', 'dashboard', 'approved'], queryFn: () => api<Page<ProposalSummary>>(`/proposals?status=approved&limit=${ALL}`) });
   const verify = useQuery({ queryKey: ['ledger-verify'], queryFn: () => api<{ ok: boolean; count: number }>('/ledger/verify'), staleTime: 60_000 });
   const settlements = useQuery({ queryKey: ['settlements'], queryFn: () => api<{ items: SettlementView[] }>('/settlements') });
   const system = useQuery({ queryKey: ['system-status'], queryFn: () => api<SystemStatus>('/system/status'), refetchInterval: 60_000 });
@@ -84,68 +79,80 @@ export function AdminDashboard() {
   const more = (page: Page<unknown> | undefined) => (page?.next_cursor ? '+' : '');
   const pendingCount = pending.data ? `${formatCount(pending.data.items.length)}${more(pending.data)}` : null;
 
+  const panel = [pending, approvals, objections, votes, approved, members];
+  const panelFailed = panel.find((q) => q.error);
+
   return (
-    <AdminPage>
-      {/* Header: where we are in time, and the two places the cashier goes most */}
-      <AdminHeader
-        title={t('admin.dashboard')}
-        subtitle={t('adminDash.today', { date: fmtDate(today) })}
-        actions={
-          <>
-            <Link to="/admin/matrix" className={BTN_SECONDARY}>
-              <Icon d={ICONS.grid} size={18} />
-              {t('admin.nav.matrix')}
+    // Three columns from `lg`: the menu, this page, and the task panel running to the right edge.
+    <div className="flex flex-col gap-5 lg:-my-6 lg:-mr-6 lg:flex-row lg:items-stretch lg:gap-0">
+      <div className="min-w-0 flex-1 lg:py-6 lg:pr-5">
+        <div className="mx-auto max-w-[1400px] space-y-5">
+          {/* Header: where we are in time, and the two places the cashier goes most */}
+          <AdminHeader
+            title={t('admin.dashboard')}
+            subtitle={t('adminDash.today', { date: fmtDate(today) })}
+            actions={
+              <>
+                <Link to="/admin/matrix" className={BTN_SECONDARY}>
+                  <TableIcon size={18} aria-hidden="true" />
+                  {t('admin.nav.matrix')}
+                </Link>
+                <Link to="/admin/payments" className={BTN_PRIMARY}>
+                  <WalletIcon size={18} weight="bold" aria-hidden="true" />
+                  {t('admin.nav.payments')}
+                  {pending.data && pending.data.items.length > 0 && (
+                    <span className="grid min-w-6 place-items-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary">{pendingCount}</span>
+                  )}
+                </Link>
+              </>
+            }
+          />
+
+          {failed?.error && <LoadError error={failed.error} onRetry={() => void failed.refetch()} />}
+
+          {verify.data?.ok === false && (
+            <Link to="/admin/system" role="alert" className="flex items-center gap-3 rounded-lg border border-bad bg-bad-bg p-4 text-sm font-medium text-bad">
+              <FlagIcon size={20} weight="duotone" aria-hidden="true" />
+              <span className="flex-1">{t('adminDash.ledgerAlert')}</span>
+              <CaretRightIcon size={18} aria-hidden="true" />
             </Link>
-            <Link to="/admin/payments" className={BTN_PRIMARY}>
-              <Icon d={ICONS.wallet} size={18} sw={2} />
-              {t('admin.nav.payments')}
-              {pending.data && pending.data.items.length > 0 && (
-                <span className="grid min-w-6 place-items-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary">{pendingCount}</span>
-              )}
-            </Link>
-          </>
-        }
-      />
+          )}
 
-      {failed?.error && <LoadError error={failed.error} onRetry={() => void failed.refetch()} />}
+          {/* The four figures: two by two, or one row when the space beside the panel allows it. */}
+          <div className="[container-type:inline-size]">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 [@container(min-width:56rem)]:grid-cols-4">
+              <MoneyTiles accounts={accounts.data?.items} members={members.data?.items} />
+              <CollectedTile totals={matrix.data?.totals_by_period[period]} loaded={!!matrix.data} />
+            </div>
+          </div>
 
-      {verify.data?.ok === false && (
-        <Link to="/admin/system" role="alert" className="flex items-center gap-3 rounded-lg border border-bad bg-bad-bg p-4 text-sm font-medium text-bad">
-          <Icon d={ICONS.flag} />
-          <span className="flex-1">{t('adminDash.ledgerAlert')}</span>
-          <Icon d={ICONS.chevron} size={18} />
-        </Link>
-      )}
+          <MemberStatus matrix={matrix.data} members={members.data?.items} period={period} settlements={settlements.data?.items} />
 
-      <NetAssetsHero accounts={accounts.data?.items} members={members.data?.items} matrix={matrix.data} />
-
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <CollectedTile totals={matrix.data?.totals_by_period[period]} loaded={!!matrix.data} />
-        <OverdueTile members={members.data?.items} />
-        <PendingTile page={pending.data} count={pendingCount} />
-        {enabled('feature_charity') && <Kpi
-          label={t('adminDash.charityBalance')}
-          tone="bg-vio-bg text-vio"
-          icon={ICONS.heart}
-          to="/admin/charity"
-          value={accounts.data ? taka(charityBalance(accounts.data.items)) : null}
-          footer={t('adminDash.charityHint')}
-        />}
-      </div>
-
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-        <MemberStatus matrix={matrix.data} members={members.data?.items} period={period} settlements={settlements.data?.items} />
-        <div className="space-y-5">
-          <Tasks pending={pending.data} approvals={approvals.data} objections={objections.data} votes={votes.data} />
-          <Safety system={system.data} systemFailed={!!system.error} verify={verify.data} today={today} />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] gap-5">
+            <CollectionTrend matrix={matrix.data} />
+            <Safety system={system.data} systemFailed={!!system.error} verify={verify.data} today={today} />
+          </div>
         </div>
       </div>
-    </AdminPage>
+
+      <ActionPanel
+        pending={pending.data}
+        approvals={approvals.data}
+        objections={objections.data}
+        votes={votes.data}
+        approved={approved.data}
+        members={members.data?.items}
+        error={panelFailed?.error}
+        onRetry={() => panel.forEach((q) => { if (q.error) void q.refetch(); })}
+      />
+    </div>
   );
 }
 
-function NetAssetsHero({ accounts, members, matrix }: { accounts?: AccountBalance[]; members?: MemberRow[]; matrix?: MatrixResponse }) {
+/** Net assets, cash and investments: one small tile each. */
+function MoneyTiles({ accounts, members }: { accounts?: AccountBalance[]; members?: MemberRow[] }) {
   const { t } = useTranslation();
+  const { enabled } = useFeatures();
   // A member whose settlement is being paid is leaving: not counted, though their status is still active.
   const active = members?.filter((m) => (m.status === 'active' || m.status === 'warning') && m.settlement_status === null);
   const perMethod = useCashByMethod();
@@ -162,70 +169,76 @@ function NetAssetsHero({ accounts, members, matrix }: { accounts?: AccountBalanc
   const advance = split ? split.advance : null;
   const cost = accounts ? balanceOf(accounts, ['INVESTMENTS_AT_COST']) : null;
   const gain = split && cost !== null ? split.invested - cost : null;
+  // The gain has its own colour, so cut the sentence where it goes (each language keeps its word order).
+  const costLine = cost === null ? [] : t('adminDash.assetsCostGain', { cost: taka(cost), gain: '|' }).split('|');
   // Where the cash sits: one line per account, so a payment through bKash is seen leaving bKash.
   const perAccount = accounts && perMethod ? NAV_CASH_ACCOUNTS.map((code) => [code, balanceOf(accounts, [code])] as const) : [];
-  const breakdown: Array<[string, string | null, string, string | null]> = [
-    [t('adminDash.cashAndBank'), cash === null ? null : taka(cash), negClass(cash), null],
-    [
-      t('adminDash.assetsAtValue'),
-      split ? taka(split.invested) : null,
-      '',
-      cost !== null && gain !== null ? t('adminDash.assetsCostGain', { cost: taka(cost), gain: `${gain > 0n ? '+' : ''}${taka(gain)}` }) : null,
-    ],
-    [t('adminDash.owedToOthers'), owed === null ? null : taka(owed), '', null],
-    [
-      t('adminDash.membersShares'),
-      active ? t('adminDash.membersSharesValue', { members: formatCount(active.length), shares: formatCount(active.reduce((s, m) => s + m.shares, 0)) }) : null,
-      '',
-      null,
-    ],
-  ];
 
   return (
-    <Card className="relative overflow-hidden">
-      {/* a soft brand glow behind the headline figure */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'radial-gradient(90% 120% at 0% 0%, var(--accent-soft) 0%, transparent 60%)' }} />
-      <div className="relative grid gap-8 p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:p-7">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink2">{t('admin.netAssets')}</p>
-          {net !== null ? (
-            <p className={`mt-1.5 text-display font-bold leading-tight tracking-tight tabular-nums ${negClass(net)}`}>{taka(net)}</p>
-          ) : (
-            <Skeleton className="mt-2 h-12 w-64" />
-          )}
-          <p className="mt-2 text-sm text-muted">{t('adminDash.netAssetsHint')}</p>
-          <div className="my-5 h-px bg-border" />
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-            {breakdown.map(([label, value, tone, note]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-meta text-muted">{label}</dt>
-                {value === null ? <Skeleton className="mt-1 h-6 w-24" /> : <dd className={`mt-0.5 truncate text-lg font-bold tabular-nums ${tone}`}>{value}</dd>}
-                {note && <dd className="mt-0.5 text-xs text-muted">{note}</dd>}
-              </div>
-            ))}
-          </dl>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-accent-soft px-4 py-3" data-testid="usable-balance">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">{t('adminDash.usableBalance')}</p>
-              <p className="text-xs text-ink2">{t('adminDash.usableBalanceHint')}</p>
-              {advance !== null && advance > 0n && <p className="text-xs text-ink2">{t('adminDash.usableAdvance', { amount: taka(advance) })}</p>}
-            </div>
-            {usable === null ? <Skeleton className="h-7 w-28" /> : <p className={`text-xl font-bold tabular-nums ${negClass(usable) || 'text-accent'}`}>{taka(usable)}</p>}
+    <>
+      <Kpi
+        label={t('admin.netAssets')}
+        // The share value leaves the advance out, so it can be a little under total ÷ shares: say so on hover.
+        hint={advance !== null && advance > 0n ? `${t('adminDash.netAssetsHint')}\n${t('adminDash.perShareAdvance')}` : t('adminDash.netAssetsHint')}
+        tone="bg-accent-soft text-accent"
+        icon={CoinsIcon}
+        value={net === null ? null : taka(net)}
+        valueClass={negClass(net)}
+        footer={
+          (active || nav.data) && (
+            <>
+              {active && t('adminDash.membersSharesValue', { members: formatCount(active.length), shares: formatCount(active.reduce((s, m) => s + m.shares, 0)) })}
+              {active && nav.data && ' · '}
+              {/* The official share value (GET /nav), the one entry and settlement use. */}
+              {nav.data && <span className="font-semibold text-accent tabular-nums">{t('adminDash.perShare', { value: taka(nav.data.nav_per_share_paisa) })}</span>}
+            </>
+          )
+        }
+      />
+      <Kpi label={t('adminDash.cashAndBank')} tone="bg-ok-bg text-ok" icon={WalletIcon} value={cash === null ? null : taka(cash)} valueClass={negClass(cash)}>
+        {owed !== null && <p className="mt-1 text-xs text-muted tabular-nums">{t('adminDash.owedToOthers')} {taka(owed)}</p>}
+        {accounts && enabled('feature_charity') && (
+          <p className="text-xs text-muted tabular-nums">
+            <Link to="/admin/charity" className="hover:underline">{t('adminDash.charityBalance')} {taka(charityBalance(accounts))}</Link>
+          </p>
+        )}
+        {usable !== null && (
+          <div className="mt-2 rounded-md bg-accent-soft px-3 py-2" data-testid="usable-balance" title={t('adminDash.usableBalanceHint')}>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="text-xs font-semibold">{t('adminDash.usableBalance')}</span>
+              <span className={`font-bold tabular-nums ${negClass(usable) || 'text-accent'}`}>{taka(usable)}</span>
+            </p>
+            {advance !== null && advance > 0n && <p className="text-xs text-ink2">{t('adminDash.usableAdvance', { amount: taka(advance) })}</p>}
           </div>
-          {perAccount.length > 0 && (
-            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-meta" data-testid="cash-by-account">
-              {perAccount.map(([code, value]) => (
-                <li key={code} className="flex justify-between gap-2">
-                  <span className="text-muted">{t(`cashAccount.${code}`)}</span>
-                  <span className={`font-semibold tabular-nums ${negClass(value)}`}>{taka(value)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <CollectionTrend matrix={matrix} />
-      </div>
-    </Card>
+        )}
+        {perAccount.length > 0 && (
+          <ul className="mt-2 space-y-0.5 text-xs" data-testid="cash-by-account">
+            {perAccount.map(([code, value]) => (
+              <li key={code} className="flex justify-between gap-2">
+                <span className="text-muted">{t(`cashAccount.${code}`)}</span>
+                <span className={`font-semibold tabular-nums ${negClass(value)}`}>{taka(value)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Kpi>
+      <Kpi
+        label={t('adminDash.assetsAtValue')}
+        tone="bg-vio-bg text-vio"
+        icon={PiggyBankIcon}
+        to="/admin/assets"
+        value={split ? taka(split.invested) : null}
+        footer={
+          cost !== null && gain !== null ? (
+            <>
+              {costLine[0]}
+              <span className={`font-semibold tabular-nums ${gain > 0n ? 'text-ok' : gain < 0n ? 'text-bad' : ''}`}>{`${gain > 0n ? '+' : ''}${taka(gain)}`}</span>
+              {costLine[1]}
+            </>
+          ) : null
+        }
+      />
+    </>
   );
 }
 
@@ -237,7 +250,7 @@ function CollectionTrend({ matrix }: { matrix?: MatrixResponse }) {
   const { t } = useTranslation();
   const [active, setActive] = useState<number | null>(null);
 
-  if (!matrix) return <Skeleton className="h-64 w-full" />;
+  if (!matrix) return <Skeleton className="h-48 w-full" />;
 
   const months = matrix.periods
     .map((p) => {
@@ -253,34 +266,23 @@ function CollectionTrend({ matrix }: { matrix?: MatrixResponse }) {
   const shown = active ?? last;
 
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lead font-bold">{t('adminDash.trendTitle')}</h2>
-          {months.length > 0 && (
-            <p className="mt-0.5 text-meta text-muted">{t('adminDash.trendSub', { from: fmtPeriod(months[0]!.period), to: fmtPeriod(months[last]!.period) })}</p>
-          )}
-        </div>
-        <div className="flex gap-4 text-meta text-ink2">
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-xs bg-accent" />{t('adminDash.legendPaid')}</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-xs border border-input bg-soft" />{t('adminDash.legendDue')}</span>
-        </div>
-      </div>
+    <Card className="flex min-w-0 flex-col p-5">
+      <h2 className="text-lead font-bold">{t('adminDash.trendTitle')}</h2>
 
       {months.length === 0 || max === 0n ? (
-        <p className="grid flex-1 place-items-center py-12 text-sm text-muted">{t('adminDash.trendEmpty')}</p>
+        <p className="grid flex-1 place-items-center py-8 text-sm text-muted">{t('adminDash.trendEmpty')}</p>
       ) : (
         <>
           {/* readout of the month under the pointer (the latest month otherwise) */}
-          <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1" aria-live="polite">
-            <span className="text-sm font-semibold text-ink2">{fmtPeriod(months[shown]!.period)}</span>
-            <span className="text-xl font-bold tabular-nums">{taka(months[shown]!.paid)}</span>
-            <span className="text-sm text-muted tabular-nums">/ {taka(months[shown]!.due)}</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta" aria-live="polite">
+            <span className="font-semibold text-ink2">{fmtPeriod(months[shown]!.period)}</span>
+            <span className="font-bold tabular-nums">{taka(months[shown]!.paid)}</span>
+            <span className="text-muted tabular-nums">/ {taka(months[shown]!.due)}</span>
             {months[shown]!.due > 0n && (
               <span className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent tabular-nums">{formatCount(percent(months[shown]!.paid, months[shown]!.due))}%</span>
             )}
           </div>
-          <div className="mt-3 flex h-44 items-end gap-2 border-b border-border sm:gap-3" onMouseLeave={() => setActive(null)}>
+          <div className="mt-3 flex min-h-20 flex-1 gap-2 border-b border-border" onMouseLeave={() => setActive(null)}>
             {months.map((m, i) => {
               const dueH = percent(m.due, max);
               const paidH = percent(m.paid, max);
@@ -292,49 +294,51 @@ function CollectionTrend({ matrix }: { matrix?: MatrixResponse }) {
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
-                  className={`relative h-full flex-1 rounded-t-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${shown === i ? 'bg-hover' : ''}`}
+                  className={`relative flex-1 rounded-t-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${shown === i ? 'bg-hover' : ''}`}
                 >
-                  <span className="absolute inset-x-[18%] bottom-0 rounded-t-md border border-b-0 border-input bg-soft" style={{ height: `${dueH}%` }} />
+                  <span className="absolute inset-x-[22%] bottom-0 rounded-t-sm border border-b-0 border-input bg-soft" style={{ height: `${dueH}%` }} />
                   <span
-                    className={`absolute inset-x-[18%] bottom-0 rounded-t-md transition-[height] duration-500 ${i === last ? 'bg-accent' : 'bg-accent opacity-70'}`}
+                    className={`absolute inset-x-[22%] bottom-0 rounded-t-sm transition-[height] duration-500 ${i === last ? 'bg-accent' : 'bg-accent opacity-70'}`}
                     style={{ height: `${paidH}%` }}
                   />
                 </button>
               );
             })}
           </div>
-          <div className="mt-2 flex gap-2 sm:gap-3">
+          <div className="mt-2 flex gap-2">
             {months.map((m, i) => (
               <span key={m.period} className={`flex-1 truncate text-center text-xs ${shown === i ? 'font-semibold text-foreground' : 'text-muted'}`}>{short(m.period)}</span>
             ))}
           </div>
-          <p className="mt-3 text-meta text-muted">{t('adminDash.trendTotal', { paid: taka(totalPaid), due: taka(totalDue) })}</p>
+          <p className="mt-2 text-xs text-muted">{t('adminDash.trendTotal', { paid: taka(totalPaid), due: taka(totalDue) })}</p>
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
 /* ---------------------------------------------------------------------------------------------- */
 
-function Kpi({ label, value, valueClass = '', tone, icon, to, footer, children }: {
+function Kpi({ label, value, valueClass = '', tone, icon, to, footer, hint, children }: {
   label: string;
+  /** Longer explanation, shown on hover. */
+  hint?: string;
   value: string | null;
   valueClass?: string;
   tone: string;
-  icon: string;
+  icon: PhosphorIcon;
   to?: string;
-  footer?: string | null;
+  footer?: ReactNode;
   children?: ReactNode;
 }) {
   const body = (
-    <div className={`flex h-full flex-col rounded-lg border border-border bg-card px-[18px] py-4 shadow-card ${to ? 'transition-all hover:border-input hover:shadow-lift motion-safe:hover:-translate-y-0.5' : ''}`}>
+    <div title={hint} className={`flex h-full flex-col rounded-lg border border-border bg-card px-[18px] py-4 shadow-card ${to ? 'transition-all hover:border-input hover:shadow-lift motion-safe:hover:-translate-y-0.5' : ''}`}>
       <div className="flex items-center gap-2.5">
-        <Chip tone={tone} d={icon} />
+        <IconChip tone={tone} icon={icon} />
         <p className="flex-1 text-sm text-ink2">{label}</p>
-        {to && <span className="text-muted"><Icon d={ICONS.chevron} size={16} /></span>}
+        {to && <CaretRightIcon size={16} className="text-muted" aria-hidden="true" />}
       </div>
-      {value === null ? <Skeleton className="mt-3 h-8 w-28" /> : <p className={`mt-3 text-figure font-bold leading-tight tabular-nums ${valueClass}`}>{value}</p>}
+      {value === null ? <Skeleton className="mt-3 h-8 w-28" /> : <p className={`mt-3 text-2xl font-bold leading-tight tabular-nums ${valueClass}`}>{value}</p>}
       {children}
       {footer && <p className="mt-auto pt-2 text-xs text-muted">{footer}</p>}
     </div>
@@ -351,7 +355,7 @@ function CollectedTile({ totals, loaded }: { totals?: { due_paisa: string; paid_
     <Kpi
       label={t('adminDash.collectedThisMonth')}
       tone="bg-accent-soft text-accent"
-      icon={ICONS.trend}
+      icon={ChartLineUpIcon}
       to="/admin/matrix"
       value={loaded ? taka(paid) : null}
       footer={loaded ? (due > 0n ? t('adminDash.pctOfTarget', { pct: formatCount(pct), target: taka(due) }) : t('adminDash.noDuesYet')) : null}
@@ -365,45 +369,14 @@ function CollectedTile({ totals, loaded }: { totals?: { due_paisa: string; paid_
   );
 }
 
-function OverdueTile({ members }: { members?: MemberRow[] }) {
-  const { t } = useTranslation();
-  const overdue = members?.filter((m) => arrearsOf(m) > 0n) ?? [];
-  const total = overdue.reduce((s, m) => s + arrearsOf(m), 0n);
-  return (
-    <Kpi
-      label={t('adminDash.overdueMembers')}
-      tone="bg-bad-bg text-bad"
-      icon={ICONS.alert}
-      to="/admin/matrix"
-      value={members ? t('adminDash.people', { n: formatCount(overdue.length) }) : null}
-      valueClass={overdue.length > 0 ? 'text-bad' : ''}
-      footer={members ? (overdue.length > 0 ? t('adminDash.totalOutstanding', { amount: taka(total) }) : t('adminDash.allUpToDate')) : null}
-    />
-  );
-}
-
-function PendingTile({ page, count }: { page?: Page<PaymentRow>; count: string | null }) {
-  const { t } = useTranslation();
-  const oldest = page?.items.reduce<PaymentRow | null>((o, p) => (!o || p.submitted_at < o.submitted_at ? p : o), null);
-  return (
-    <Kpi
-      label={t('adminDash.pendingVerify')}
-      tone="bg-warn-bg text-warn"
-      icon={ICONS.clock}
-      to="/admin/payments"
-      value={count === null ? null : t('adminDash.countItems', { n: count })}
-      footer={page ? (oldest ? t('adminDash.oldestPending', { name: oldest.member_name, amount: taka(oldest.amount_paisa) }) : t('adminDash.allVerified')) : null}
-    />
-  );
-}
-
 /* ---------------------------------------------------------------------------------------------- */
 
-type Filter = 'all' | 'overdue' | 'pending' | 'paid';
+type Filter = 'all' | 'overdue' | 'pending' | 'partial' | 'paid';
 const FILTERS: Array<[Filter, string]> = [
   ['all', 'adminDash.filterAll'],
   ['overdue', 'adminDash.filterOverdue'],
   ['pending', 'adminDash.filterPending'],
+  ['partial', 'adminDash.filterPartial'],
   ['paid', 'adminDash.filterPaid'],
 ];
 
@@ -417,16 +390,16 @@ interface StatusRow {
   /** Arrears across all months (overdue dues + unpaid fines), not just this one. */
   owes: bigint;
   /** This month's state, which the pill and the bar show. */
-  month: 'overdue' | 'pending' | 'open' | 'paid';
+  month: 'overdue' | 'pending' | 'partial' | 'open' | 'paid';
   /** Set while the member is being paid out and leaving: the row is greyed and the pill says so. */
   settling: SettlementView['status'] | null;
 }
 
-/** Behind on payments first (largest first), then payments being verified, then open, then paid. */
-const rank = (r: StatusRow): number => (r.settling ? 4 : r.owes > 0n ? 0 : r.month === 'pending' ? 1 : r.month === 'paid' ? 3 : 2);
+/** Behind on payments first (largest first), then payments being verified, part paid, open, fully paid. */
+const rank = (r: StatusRow): number => (r.settling ? 5 : r.owes > 0n ? 0 : r.month === 'pending' ? 1 : r.month === 'partial' ? 2 : r.month === 'paid' ? 4 : 3);
 
 const inFilter = (r: StatusRow, f: Filter): boolean =>
-  f === 'all' || (!r.settling && (f === 'overdue' ? r.owes > 0n : f === 'pending' ? r.month === 'pending' : r.month === 'paid'));
+  f === 'all' || (!r.settling && (f === 'overdue' ? r.owes > 0n : r.month === f));
 
 function MemberStatus({ matrix, members, period, settlements }: { matrix?: MatrixResponse; members?: MemberRow[]; period: string; settlements?: SettlementView[] }) {
   const { t } = useTranslation();
@@ -445,6 +418,7 @@ function MemberStatus({ matrix, members, period, settlements }: { matrix?: Matri
         cell?.pending ? 'pending'
         : cell?.status === 'paid' || cell?.status === 'paid_late' ? 'paid'
         : cell?.status === 'overdue' ? 'overdue'
+        : cell?.status === 'partial' ? 'partial'
         : 'open';
       return { id: m.member_id, code: m.member_code, photo: m.member_photo_file_id, name: m.member_name, roles: member?.roles, cell, owes, month, settling: settlingBy.get(m.member_id) ?? null };
     })
@@ -452,6 +426,7 @@ function MemberStatus({ matrix, members, period, settlements }: { matrix?: Matri
 
   const counts = Object.fromEntries(FILTERS.map(([f]) => [f, rows.filter((r) => inFilter(r, f)).length])) as Record<Filter, number>;
   const paidCount = rows.filter((r) => !r.settling && r.month === 'paid').length;
+  const partialCount = rows.filter((r) => !r.settling && r.month === 'partial').length;
 
   return (
     <Card className="min-w-0 px-5 pb-3 pt-5 sm:px-6">
@@ -460,15 +435,15 @@ function MemberStatus({ matrix, members, period, settlements }: { matrix?: Matri
           <div>
             <h2 className="text-lead font-bold">{t('adminDash.membersTitle')}</h2>
             <p className="text-meta text-muted">
-              {matrix ? t('adminDash.membersSub', { period: fmtPeriod(period), paid: formatCount(paidCount), total: formatCount(rows.filter((r) => !r.settling).length) }) : fmtPeriod(period)}
+              {matrix ? t('adminDash.membersSub', { period: fmtPeriod(period), paid: formatCount(paidCount), total: formatCount(rows.filter((r) => !r.settling).length), partial: formatCount(partialCount) }) : fmtPeriod(period)}
             </p>
           </div>
-          <Tabs.List aria-label={t('adminDash.filterLabel')} className="flex gap-0.5 rounded-lg bg-soft p-1 text-meta">
+          <Tabs.List aria-label={t('adminDash.filterLabel')} className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-soft p-1 text-meta">
             {FILTERS.map(([value, key]) => (
               <Tabs.Trigger
                 key={value}
                 value={value}
-                className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-ink2 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-card"
+                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-ink2 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-card"
               >
                 {t(key)}
                 {matrix && <span className="text-xs text-muted tabular-nums">{formatCount(counts[value])}</span>}
@@ -521,6 +496,7 @@ function StatusTable({ rows }: { rows: StatusRow[] }) {
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 text-body font-semibold"><span className="shrink-0 text-xs text-muted tabular-nums">{r.code}</span><span className="truncate">{r.name}</span><RoleBadges roles={r.roles} /></p>
                   {r.cell && <p className="truncate text-xs text-muted tabular-nums sm:hidden">{taka(paid)} / {taka(due)}</p>}
+                  {r.month === 'partial' && r.owes === 0n && !r.settling && <p className="truncate text-xs text-warn">{t('adminDash.stillDue', { amount: taka(due - paid) })}</p>}
                   {r.owes > 0n && !r.settling && <p className="truncate text-xs text-bad">{t('adminDash.owesTotal', { amount: taka(r.owes) })}</p>}
                 </div>
               </div>
@@ -540,7 +516,7 @@ function StatusTable({ rows }: { rows: StatusRow[] }) {
                     {t('member.status.leaving')}
                   </Link>
                 ) : (
-                  <StatusPill status={r.month === 'pending' ? 'pending' : r.cell?.status ?? 'none'} />
+                  <StatusPill status={r.month === 'pending' ? 'pending' : r.cell?.status ?? 'none'} label={r.month !== 'pending' && r.cell?.status === 'paid' ? t('adminDash.filterPaid') : undefined} />
                 )}
               </span>
             </div>
@@ -549,93 +525,13 @@ function StatusTable({ rows }: { rows: StatusRow[] }) {
       </div>
       <Link to="/admin/matrix" className="flex min-h-11 items-center gap-1 text-meta font-semibold text-accent hover:underline">
         {hidden > 0 ? t('adminDash.moreMembers', { n: formatCount(hidden) }) : t('adminDash.openMatrix')}
-        <Icon d={ICONS.chevron} size={14} sw={2.2} />
+        <CaretRightIcon size={14} weight="bold" aria-hidden="true" />
       </Link>
     </div>
   );
 }
 
 /* ---------------------------------------------------------------------------------------------- */
-
-function TaskRow({ to, tone, icon, title, sub }: { to: string; tone: string; icon: string; title: string; sub: string }) {
-  return (
-    <li>
-      <Link to={to} className="-mx-2 flex min-h-[3.75rem] items-center gap-3 rounded-lg px-2 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
-        <Chip tone={tone} d={icon} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{title}</p>
-          <p className="truncate text-xs text-muted">{sub}</p>
-        </div>
-        <span className="text-muted"><Icon d={ICONS.chevron} size={16} /></span>
-      </Link>
-    </li>
-  );
-}
-
-/** Only what needs a person today. Nothing waiting is a calm "all caught up", not a row of zeros. */
-function Tasks({ pending, approvals, objections, votes }: {
-  pending?: Page<PaymentRow>;
-  approvals?: Page<ApprovalRow>;
-  objections?: Page<ObjectionRow>;
-  votes?: Page<ProposalSummary>;
-}) {
-  const { t } = useTranslation();
-  const loaded = pending && approvals && objections && votes;
-  const n = (page: Page<unknown>) => `${formatCount(page.items.length)}${page.next_cursor ? '+' : ''}`;
-  const oldest = (dates: string[]) => dates.reduce((o, d) => (d < o ? d : o));
-
-  const rows: ReactNode[] = [];
-  if (pending?.items.length) {
-    rows.push(
-      <TaskRow key="pay" to="/admin/payments" tone="bg-warn-bg text-warn" icon={ICONS.wallet}
-        title={t('adminDash.taskPayments', { n: n(pending) })}
-        sub={t('adminDash.taskPaymentsSub', { date: fmtInstant(oldest(pending.items.map((p) => p.submitted_at))) })} />,
-    );
-  }
-  if (approvals?.items.length) {
-    rows.push(
-      <TaskRow key="appr" to="/admin/payments?tab=approvals" tone="bg-blue-bg text-blue" icon={ICONS.undo}
-        title={t('adminDash.taskApprovals', { n: n(approvals) })} sub={t('adminDash.taskApprovalsSub')} />,
-    );
-  }
-  if (objections?.items.length) {
-    rows.push(
-      <TaskRow key="obj" to="/admin/ledger" tone="bg-bad-bg text-bad" icon={ICONS.flag}
-        title={t('adminDash.taskObjections', { n: n(objections) })} sub={t('adminDash.taskObjectionsSub')} />,
-    );
-  }
-  for (const v of [...(votes?.items ?? [])].sort((a, b) => (a.closes_at ?? '').localeCompare(b.closes_at ?? '')).slice(0, 3)) {
-    const date = v.closes_at ? fmtInstant(v.closes_at) : '—';
-    rows.push(
-      <TaskRow key={v.id} to="/admin/proposals" tone="bg-accent-soft text-accent" icon={ICONS.vote} title={v.title}
-        sub={v.voted_count !== undefined
-          ? t('adminDash.taskVoteSubCount', { date, voted: formatCount(v.voted_count), eligible: formatCount(v.eligible_count) })
-          : t('adminDash.taskVoteSub', { date })} />,
-    );
-  }
-
-  return (
-    <Card className="px-5 pb-3 pt-5">
-      <div className="card-head mb-3 flex items-center justify-between pb-3.5">
-        <h2 className="text-lead font-bold">{t('adminDash.todo')}</h2>
-        {loaded && rows.length > 0 && <span className="rounded-sm bg-soft px-2 py-0.5 text-xs font-bold text-ink2 tabular-nums">{formatCount(rows.length)}</span>}
-      </div>
-      {!loaded ? (
-        <div className="space-y-2 pb-2">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
-      ) : rows.length === 0 ? (
-        <div className="flex items-center gap-3 py-4">
-          <Chip tone="bg-ok-bg text-ok" d={ICONS.check} />
-          <div>
-            <p className="text-sm font-semibold">{t('adminDash.tasksDone')}</p>
-            <p className="text-xs text-muted">{t('adminDash.tasksDoneSub')}</p>
-          </div>
-        </div>
-      ) : (
-        <ul className="divide-y divide-border">{rows}</ul>
-      )}
-    </Card>
-  );
-}
 
 type Health = 'ok' | 'warn' | 'bad' | 'unknown';
 const HEALTH: Record<Health, [string, string]> = {
@@ -673,7 +569,7 @@ function Safety({ system, systemFailed, verify, today }: { system?: SystemStatus
   return (
     <Card className="px-5 pb-2 pt-5">
       <div className="card-head mb-3 flex items-center gap-2.5 pb-3.5">
-        <Chip tone="bg-ok-bg text-ok" d={ICONS.shield} size={32} iconSize={18} />
+        <IconChip tone="bg-ok-bg text-ok" icon={ShieldCheckIcon} size={32} />
         <h2 className="text-lead font-bold">{t('adminDash.safetyTitle')}</h2>
       </div>
       {!system && !systemFailed ? (
@@ -693,7 +589,7 @@ function Safety({ system, systemFailed, verify, today }: { system?: SystemStatus
       )}
       <Link to="/admin/system" className="flex min-h-11 items-center gap-1 border-t border-border text-meta font-semibold text-accent hover:underline">
         {t('adminDash.safetyMore')}
-        <Icon d={ICONS.chevron} size={14} sw={2.2} />
+        <CaretRightIcon size={14} weight="bold" aria-hidden="true" />
       </Link>
     </Card>
   );

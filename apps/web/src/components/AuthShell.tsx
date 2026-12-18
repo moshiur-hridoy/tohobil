@@ -50,7 +50,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
         <div className="mx-auto flex w-full max-w-[26rem] flex-col gap-5">
           <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 shadow-card sm:p-7">{children}</section>
           {footer && (
-            <div className="flex gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-meta leading-[1.7] text-muted">
+            <div className="flex gap-3 rounded-lg border border-border bg-card shadow-card px-4 py-3.5 text-meta leading-[1.7] text-muted">
               <span className="mt-0.5 shrink-0 text-ink2"><Icon d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01" size={18} /></span>
               <div>{footer}</div>
             </div>

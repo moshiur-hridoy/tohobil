@@ -36,6 +36,11 @@ describe('design system', () => {
     expect(offences((l) => /(?<![\w-])shadow-(?:sm|md|lg|xl|2xl|inner)(?![\w-])/.test(l))).toEqual([]);
   });
 
+  it('gives every resting card its shadow', () => {
+    // a card has no outline of its own (theme.css --card-line), so without the shadow it has no edge
+    expect(offences((l) => /rounded-(?:lg|xl) border border-border bg-card/.test(l) && !/shadow-(?:card|lift)|h-11 w-11/.test(l))).toEqual([]);
+  });
+
   it('builds action buttons from the btn classes', () => {
     // a hand-made button of button height with the primary fill would drift from the rest
     expect(offences((l) => strings(l).some((s) => /(?<![\w:-])bg-primary(?![\w-])/.test(s) && /(?<![\w-])(?:min-)?h-(?:9|10|11|12|14|\[)/.test(s)))).toEqual([]);

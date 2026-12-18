@@ -46,8 +46,32 @@
   --ref-indigo-900: #242852;
   --ref-indigo-950: #1c1a4a;
 
-  /* Neutrals (light surfaces and ink) */
   --ref-white: #ffffff;
+
+  /* Neutrals of the warm look (the family app Sodai, ASSUMPTIONS 162): cream page, warm lines, stone ink */
+  --ref-cream-50: #f8f4ee; /* page */
+  --ref-cream-100: #f5f0e9; /* hovered */
+  --ref-cream-150: #f0e9e0; /* inset fills */
+  --ref-cream-200: #ebe3d7; /* lines */
+  --ref-cream-250: #e1d7ca; /* bar tracks */
+  --ref-cream-300: #d6ccbe; /* field outline */
+  --ref-stone-400: #948a80;
+  --ref-stone-500: #6b645e;
+  --ref-stone-700: #44403c;
+  --ref-stone-900: #1c1917;
+  /* warm look in the dark: true black page, neutral greys. page < card < inset < control < hover */
+  --ref-black: #000000;
+  --ref-black-900: #161616;
+  --ref-black-850: #1f1f1f;
+  --ref-black-800: #262626;
+  --ref-black-750: #2c2c2c;
+  --ref-black-700: #2e2e2e;
+  --ref-black-600: #3a3a3c;
+  --ref-black-500: #6b6b70;
+  --ref-black-400: #98989d;
+  --ref-black-200: #d1d1d6;
+
+  /* Neutrals of the cool look (light surfaces and ink) */
   --ref-gray-50: #f6f7f9;
   --ref-gray-100: #f2f3f6;
   --ref-gray-150: #edeff3;
@@ -58,7 +82,7 @@
   --ref-gray-700: #434a56;
   --ref-gray-950: #12141a;
 
-  /* Neutrals (dark surfaces and ink): no tint, so the lime and the indigo stand out. Surfaces
+  /* Neutrals of the cool look in the dark: no tint, so the lime and the indigo stand out. Surfaces
      step up in lightness with elevation: page 950 < card 900 < inset 850 < hover 800. */
   --ref-night-50: #eef0f4;
   --ref-night-200: #c5cad3;
@@ -104,20 +128,31 @@
 
   /* 2. Semantic: light ------------------------------------------------------------------------ */
   /* Surfaces */
-  --background: var(--ref-gray-50);
+  --background: var(--ref-cream-50);
   --card: var(--ref-white);
-  --hover: var(--ref-gray-100);
-  --soft: var(--ref-gray-150);
-  --border: var(--ref-gray-200);
-  --track: var(--ref-gray-200); /* empty part of toggles, progress bars, step lines */
-  --edge: var(--ref-gray-250); /* the faint outline of a form field (owner choice) */
-  --input: var(--ref-gray-400); /* outlines of toggles, PIN dots and the like: 3:1 against the page (WCAG 1.4.11) */
+  --hover: var(--ref-cream-100);
+  --soft: var(--ref-cream-150);
+  --field: var(--ref-white); /* fill of form fields */
+  --control: var(--ref-white); /* fill of secondary buttons */
+  --border: var(--ref-cream-200);
+  --card-line: transparent; /* a resting card's outline: none here, its warm shadow lifts it */
+  --track: var(--ref-cream-250); /* empty part of toggles, progress bars, step lines */
+  --edge: var(--ref-cream-300); /* the faint outline of a form field (owner choice) */
+  --input: var(--ref-stone-400); /* outlines of toggles, PIN dots and the like: 3:1 against the page (WCAG 1.4.11) */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23948a80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+  /* Depth: warm-tinted and diffuse on the cream page */
+  --shadow-field: 0 1px 2px rgb(87 70 50 / 0.07);
+  --shadow-control: 0 1px 2px rgb(87 70 50 / 0.07); /* secondary buttons */
+  --shadow-card: 0 1px 2px rgb(87 70 50 / 0.05), 0 6px 20px -6px rgb(87 70 50 / 0.11);
+  --shadow-lift: 0 16px 32px -12px rgb(87 70 50 / 0.24), 0 6px 12px -6px rgb(87 70 50 / 0.14);
+  --shadow-sheet: 0 -12px 28px -14px rgb(87 70 50 / 0.24); /* a sheet standing on the bottom edge */
 
   /* Text */
-  --foreground: var(--ref-gray-950);
-  --card-foreground: var(--ref-gray-950);
-  --ink2: var(--ref-gray-700); /* secondary text */
-  --muted: var(--ref-gray-600); /* tertiary text, captions */
+  --foreground: var(--ref-stone-900);
+  --card-foreground: var(--ref-stone-900);
+  --ink2: var(--ref-stone-700); /* secondary text */
+  --muted: var(--ref-stone-500); /* tertiary text, captions */
 
   /* The main action. --primary is both a fill (buttons) and text/outline on a surface, so it
      must pass against --primary-foreground AND against the surfaces: on light, the logo green. */
@@ -131,7 +166,7 @@
 
   /* The round "+" in the member's tab bar: white, in both themes */
   --fab: var(--ref-white);
-  --on-fab: var(--ref-gray-950);
+  --on-fab: var(--ref-stone-900);
 
   /* The wordmark takes the main button's colour (ASSUMPTIONS 143): green on light, lime on dark.
      --logo-sheen is the lighter end of its gradient, the same as --logo on light (flat). */
@@ -206,21 +241,60 @@
 
 /* 2. Semantic: dark (only what differs from light). Follows the device unless the user picked a theme
    with the toggle (data-theme on <html>, see lib/theme.ts). */
+/* Look: cool, light */
+/* The second look a person can pick on their device (lib/theme.ts, data-look on <html>): the cool greys
+   the app had before the warm one, with outlined cards. Only neutrals, lines and depth differ. */
+:root[data-look='cool'] {
+  --background: var(--ref-gray-50);
+  --card: var(--ref-white);
+  --hover: var(--ref-gray-100);
+  --soft: var(--ref-gray-150);
+  --field: var(--ref-gray-150);
+  --control: var(--ref-white);
+  --border: var(--ref-gray-200);
+  --card-line: var(--ref-gray-200);
+  --track: var(--ref-gray-200);
+  --edge: var(--ref-gray-250);
+  --input: var(--ref-gray-400);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238f9e96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+  --shadow-field: 0 0 #0000;
+  --shadow-control: inset 0 -1px 0 rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-card: 0 1px 2px rgb(15 27 22 / 0.04);
+  --shadow-lift: 0 12px 28px -14px rgb(0 0 0 / 0.45);
+  --shadow-sheet: 0 -12px 28px -14px rgb(0 0 0 / 0.45);
+
+  --foreground: var(--ref-gray-950);
+  --card-foreground: var(--ref-gray-950);
+  --ink2: var(--ref-gray-700);
+  --muted: var(--ref-gray-600);
+  --on-fab: var(--ref-gray-950);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --background: var(--ref-night-950);
-    --card: var(--ref-night-900);
-    --hover: var(--ref-night-800);
-    --soft: var(--ref-night-850);
-    --border: var(--ref-night-820);
-    --track: var(--ref-night-700);
-    --edge: var(--ref-night-700);
-    --input: var(--ref-night-500);
+    --background: var(--ref-black);
+    --card: var(--ref-black-900);
+    --hover: var(--ref-black-750);
+    --soft: var(--ref-black-850);
+    --field: var(--ref-black-800);
+    --control: var(--ref-black-800);
+    --border: var(--ref-black-800);
+    --card-line: transparent;
+    --track: var(--ref-black-700);
+    --edge: var(--ref-black-600);
+    --input: var(--ref-black-500);
 
-    --foreground: var(--ref-night-50);
-    --card-foreground: var(--ref-night-50);
-    --ink2: var(--ref-night-200);
-    --muted: var(--ref-night-400);
+    --shadow-field: 0 0 #0000;
+    --shadow-control: 0 0 #0000;
+    --shadow-card: 0 0 #0000;
+    --shadow-lift: 0 12px 28px -14px rgb(0 0 0 / 0.8), 0 0 0 1px var(--ref-black-800);
+    --shadow-sheet: 0 -12px 28px -14px rgb(0 0 0 / 0.45);
+
+    --foreground: var(--ref-white);
+    --card-foreground: var(--ref-white);
+    --ink2: var(--ref-black-200);
+    --muted: var(--ref-black-400);
 
     --primary: var(--ref-lime-400);
     --primary-foreground: var(--ref-olive-950);
@@ -253,19 +327,28 @@
   }
 }
 :root[data-theme='dark'] {
-    --background: var(--ref-night-950);
-    --card: var(--ref-night-900);
-    --hover: var(--ref-night-800);
-    --soft: var(--ref-night-850);
-    --border: var(--ref-night-820);
-    --track: var(--ref-night-700);
-    --edge: var(--ref-night-700);
-    --input: var(--ref-night-500);
+    --background: var(--ref-black);
+    --card: var(--ref-black-900);
+    --hover: var(--ref-black-750);
+    --soft: var(--ref-black-850);
+    --field: var(--ref-black-800);
+    --control: var(--ref-black-800);
+    --border: var(--ref-black-800);
+    --card-line: transparent;
+    --track: var(--ref-black-700);
+    --edge: var(--ref-black-600);
+    --input: var(--ref-black-500);
 
-    --foreground: var(--ref-night-50);
-    --card-foreground: var(--ref-night-50);
-    --ink2: var(--ref-night-200);
-    --muted: var(--ref-night-400);
+    --shadow-field: 0 0 #0000;
+    --shadow-control: 0 0 #0000;
+    --shadow-card: 0 0 #0000;
+    --shadow-lift: 0 12px 28px -14px rgb(0 0 0 / 0.8), 0 0 0 1px var(--ref-black-800);
+    --shadow-sheet: 0 -12px 28px -14px rgb(0 0 0 / 0.45);
+
+    --foreground: var(--ref-white);
+    --card-foreground: var(--ref-white);
+    --ink2: var(--ref-black-200);
+    --muted: var(--ref-black-400);
 
     --primary: var(--ref-lime-400);
     --primary-foreground: var(--ref-olive-950);
@@ -295,6 +378,58 @@
     --hero-alert: var(--ref-red-900);
     --hero-alert-chip: var(--ref-red-700);
     --hero-alert-icon: var(--ref-red-700);
+}
+
+/* Look: cool, dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-look='cool']:not([data-theme='light']) {
+    --background: var(--ref-night-950);
+    --card: var(--ref-night-900);
+    --hover: var(--ref-night-800);
+    --soft: var(--ref-night-850);
+    --field: var(--ref-night-850);
+    --control: var(--ref-night-900);
+    --border: var(--ref-night-820);
+    --card-line: var(--ref-night-820);
+    --track: var(--ref-night-700);
+    --edge: var(--ref-night-700);
+    --input: var(--ref-night-500);
+
+    --shadow-field: 0 0 #0000;
+    --shadow-control: inset 0 -1px 0 rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+    --shadow-card: 0 1px 2px rgb(15 27 22 / 0.04);
+    --shadow-lift: 0 12px 28px -14px rgb(0 0 0 / 0.45);
+    --shadow-sheet: 0 -12px 28px -14px rgb(0 0 0 / 0.45);
+
+    --foreground: var(--ref-night-50);
+    --card-foreground: var(--ref-night-50);
+    --ink2: var(--ref-night-200);
+    --muted: var(--ref-night-400);
+  }
+}
+:root[data-look='cool'][data-theme='dark'] {
+    --background: var(--ref-night-950);
+    --card: var(--ref-night-900);
+    --hover: var(--ref-night-800);
+    --soft: var(--ref-night-850);
+    --field: var(--ref-night-850);
+    --control: var(--ref-night-900);
+    --border: var(--ref-night-820);
+    --card-line: var(--ref-night-820);
+    --track: var(--ref-night-700);
+    --edge: var(--ref-night-700);
+    --input: var(--ref-night-500);
+
+    --shadow-field: 0 0 #0000;
+    --shadow-control: inset 0 -1px 0 rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+    --shadow-card: 0 1px 2px rgb(15 27 22 / 0.04);
+    --shadow-lift: 0 12px 28px -14px rgb(0 0 0 / 0.45);
+    --shadow-sheet: 0 -12px 28px -14px rgb(0 0 0 / 0.45);
+
+    --foreground: var(--ref-night-50);
+    --card-foreground: var(--ref-night-50);
+    --ink2: var(--ref-night-200);
+    --muted: var(--ref-night-400);
 }
 
 /* The wordmark on the dark brand panel of the sign-in screens: lime in both themes. */

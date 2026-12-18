@@ -126,7 +126,7 @@ export function VoteDetailPage() {
             <section
               ref={setSheet}
               data-testid="vote-sheet"
-              className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] mx-auto max-h-[60dvh] max-w-lg overflow-y-auto rounded-t-xl border border-b-0 border-track bg-card px-4 pb-8 pt-3 shadow-[0_-12px_28px_-14px_rgba(0,0,0,0.45)]"
+              className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] mx-auto max-h-[60dvh] max-w-lg overflow-y-auto rounded-t-xl border border-b-0 border-track bg-card px-4 pb-8 pt-3 [box-shadow:var(--shadow-sheet)]"
             >
               <h3 className="text-base font-bold">{t('votes.yourVote')}</h3>
               {isSubject ? (

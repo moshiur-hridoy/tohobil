@@ -39,7 +39,7 @@ export function DemoLogin() {
               setBusy(null);
             }
           }}
-          className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-soft disabled:opacity-60"
+          className="flex items-center gap-3 rounded-lg border border-border bg-card shadow-card p-3 text-left transition-colors hover:bg-soft disabled:opacity-60"
         >
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent-soft text-sm font-bold text-accent">{ref}</span>
           <span className="flex flex-col">

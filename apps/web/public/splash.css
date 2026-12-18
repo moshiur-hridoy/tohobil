@@ -1,5 +1,5 @@
 /* The launch splash (#splash in index.html). A plain file so it works before the app's own CSS and
-   JS arrive. The phone first shows its own splash from the manifest (white, the icon), then this one
+   JS arrive. The phone first shows its own splash from the manifest (cream, the icon), then this one
    takes over: the icon pops in, the dot drops into place and rings spread out like a splash.
    lib/splash.ts fades it out once the app has started. */
 #splash {
@@ -14,17 +14,32 @@
   align-items: center;
   justify-content: center;
   gap: 44px;
+  background: #f8f4ee;
+  color: #1c1917;
+  transition: opacity 320ms ease;
+}
+/* the cool colour style (theme.css, data-look), as far as a plain file can know it */
+:root[data-look='cool'] #splash {
   background: #ffffff;
   color: #12141a;
-  transition: opacity 320ms ease;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) #splash {
+    background: #000000;
+    color: #ffffff;
+  }
+}
+:root[data-theme='dark'] #splash {
+  background: #000000;
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look='cool']:not([data-theme='light']) #splash {
     background: #0e0f13;
     color: #eef0f4;
   }
 }
-:root[data-theme='dark'] #splash {
+:root[data-look='cool'][data-theme='dark'] #splash {
   background: #0e0f13;
   color: #eef0f4;
 }

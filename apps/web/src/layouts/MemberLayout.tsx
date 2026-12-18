@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { CheckSquareIcon, HouseIcon, ListIcon, PlusIcon, StackIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
@@ -12,26 +13,10 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 
 const TABS = [
-  {
-    to: '/home',
-    labelKey: 'nav.home',
-    icon: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  },
-  {
-    to: '/votes',
-    labelKey: 'nav.votes',
-    icon: 'M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z M9 12l2 2 4-4',
-  },
-  {
-    to: '/assets',
-    labelKey: 'nav.assets',
-    icon: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',
-  },
-  {
-    to: '/menu',
-    labelKey: 'nav.menu',
-    icon: 'M4 7h16 M4 12h16 M4 17h16',
-  },
+  { to: '/home', labelKey: 'nav.home', icon: HouseIcon },
+  { to: '/votes', labelKey: 'nav.votes', icon: CheckSquareIcon },
+  { to: '/assets', labelKey: 'nav.assets', icon: StackIcon },
+  { to: '/menu', labelKey: 'nav.menu', icon: ListIcon },
 ] as const;
 
 export function MemberLayout() {
@@ -140,9 +125,7 @@ function PayButton({ label }: { label: string }) {
                 isActive ? 'ring-accent-soft' : 'ring-card'
               }`}
             >
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-                <path d="M12 5v14 M5 12h14" />
-              </svg>
+              <PlusIcon size={28} weight="bold" aria-hidden="true" />
             </span>
           </span>
           <span className="max-w-full break-words text-center leading-tight">{label}</span>
@@ -152,7 +135,7 @@ function PayButton({ label }: { label: string }) {
   );
 }
 
-function TabItem({ to, label, icon, badge = 0 }: { to: string; label: string; icon: string; badge?: number }) {
+function TabItem({ to, label, icon: TabIcon, badge = 0 }: { to: string; label: string; icon: PhosphorIcon; badge?: number }) {
   const { t } = useTranslation();
   return (
     <NavLink
@@ -170,19 +153,7 @@ function TabItem({ to, label, icon, badge = 0 }: { to: string; label: string; ic
               isActive ? 'bg-accent-soft text-accent' : 'text-muted'
             }`}
           >
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d={icon} />
-            </svg>
+            <TabIcon size={24} weight={isActive ? 'duotone' : 'regular'} aria-hidden="true" />
             {badge > 0 && (
               <span
                 role="status"

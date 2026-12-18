@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 const KEY = 'barakah.hiddenNav';
 const EVENT = 'barakah:hidden-nav';
@@ -46,4 +46,25 @@ export function useHiddenNav(): [Set<string>, (route: string, hidden: boolean) =
     window.dispatchEvent(new Event(EVENT));
   };
   return [new Set(list), set];
+}
+
+/** A yes/no layout choice kept on this device (collapsed menu, open task panel). */
+export function useStoredFlag(key: string, fallback: () => boolean): [boolean, (next: boolean) => void] {
+  const [value, setValue] = useState(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored === null ? fallback() : stored === '1';
+    } catch {
+      return fallback();
+    }
+  });
+  const set = (next: boolean) => {
+    setValue(next);
+    try {
+      localStorage.setItem(key, next ? '1' : '0');
+    } catch {
+      // blocked storage: the choice lasts until the page is closed
+    }
+  };
+  return [value, set];
 }

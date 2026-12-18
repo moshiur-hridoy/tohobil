@@ -25,9 +25,28 @@ function resolve(raw: Record<string, string>): Record<string, string> {
   }
   return out;
 }
-const lightRaw = tokens(css.slice(css.indexOf(':root'), css.indexOf('@media')));
-const light = resolve(lightRaw);
-const dark = resolve({ ...lightRaw, ...tokens(css.slice(css.indexOf('@media'), css.indexOf('/* Base styles */'))) });
+/** The tokens written between two places in theme.css; fails loudly if a marker is gone. */
+function section(from: string, to: string): Record<string, string> {
+  const a = css.indexOf(from);
+  const b = css.indexOf(to);
+  if (a < 0 || b < a) throw new Error(`theme.css: cannot find the section from "${from}" to "${to}"`);
+  return tokens(css.slice(a, b));
+}
+const between = (from: string, to: string) => css.slice(css.indexOf(from), css.indexOf(to));
+const coolLightCss = between('/* Look: cool, light */', '@media (prefers-color-scheme: dark)');
+const warmDarkCss = between('@media (prefers-color-scheme: dark)', '/* Look: cool, dark */');
+const coolDarkCss = between('/* Look: cool, dark */', '/* Base styles */');
+const base = section(':root {', '/* Look: cool, light */');
+const coolLight = section('/* Look: cool, light */', '@media (prefers-color-scheme: dark)');
+const warmDark = section('@media (prefers-color-scheme: dark)', '/* Look: cool, dark */');
+const coolDark = section('/* Look: cool, dark */', '/* Base styles */');
+// layered in the order the browser applies them
+const THEMES = [
+  ['warm light', resolve(base)],
+  ['warm dark', resolve({ ...base, ...warmDark })],
+  ['cool light', resolve({ ...base, ...coolLight })],
+  ['cool dark', resolve({ ...base, ...coolLight, ...warmDark, ...coolDark })],
+] as const;
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -52,6 +71,13 @@ const PAIRS: Array<[string, string, number]> = [
   ['foreground', 'soft', 4.5], // inset tiles inside cards (amounts, details)
   ['ink2', 'soft', 4.5],
   ['bad', 'soft', 4.5],
+  // form fields and secondary buttons
+  ['foreground', 'control', 4.5],
+  ['foreground', 'field', 4.5],
+  ['muted', 'field', 4.5],
+  ['ink2', 'control', 4.5],
+  ['muted', 'control', 4.5],
+  ['muted', 'hover', 4.5],
   ['ok', 'background', 4.5],
   ['ok', 'card', 4.5],
   ['ok', 'ok-bg', 4.5],
@@ -121,10 +147,17 @@ const PAIRS: Array<[string, string, number]> = [
   ['input', 'background', 3],
 ];
 
-describe.each([
-  ['light', light],
-  ['dark', dark],
-])('%s theme contrast', (_name, theme) => {
+describe('the two looks', () => {
+  it('each look sets every neutral itself, in light and dark', () => {
+    // one missing token would leave the other look's colour showing through
+    for (const name of ['background', 'card', 'hover', 'soft', 'field', 'control', 'border', 'card-line', 'track', 'edge', 'input', 'foreground', 'ink2', 'muted']) {
+      const declared = new RegExp(`--${name}:`);
+      for (const part of [coolLightCss, warmDarkCss, coolDarkCss]) expect(part, `--${name}`).toMatch(declared);
+    }
+  });
+});
+
+describe.each(THEMES)('%s theme contrast', (_name, theme) => {
   it.each(PAIRS)('%s on %s is at least %s:1', (fg, bg, min) => {
     expect(theme[fg], `token --${fg}`).toBeDefined();
     expect(theme[bg], `token --${bg}`).toBeDefined();

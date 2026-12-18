@@ -248,6 +248,8 @@
       "obligations": "Obligations",
       "settlements": "Settlements",
       "needsAction": "Needs action",
+      "collapse": "Fold the menu",
+      "expand": "Unfold the menu",
       "meetings": "Meetings"
     },
     "backToMember": "Member app"
@@ -1074,6 +1076,10 @@
     "show": "Show amounts"
   },
   "theme": {
+    "look": "Colour style",
+    "lookWarm": "Cream",
+    "lookCool": "Grey",
+    "lookHint": "Changes this device only",
     "toDark": "Switch to dark mode",
     "toLight": "Switch to light mode"
   },
@@ -1125,6 +1131,8 @@
   "adminDash": {
     "today": "Today, {{date}}",
     "netAssetsHint": "Fund's own cash and investments at their latest value, less what is owed to others. The same total members see; members' advance is included",
+    "perShare": "{{value}} per share",
+    "perShareAdvance": "The value per share leaves out members' advance",
     "cashAndBank": "Cash and bank",
     "assetsAtValue": "Investments (latest value)",
     "assetsCostGain": "bought for {{cost}} · {{gain}}",
@@ -1156,11 +1164,11 @@
     "charityBalance": "Charity money held",
     "charityHint": "From fines and interest · not fund assets",
     "membersTitle": "Members this month",
-    "membersSub": "{{period}} · {{paid}} of {{total}} paid",
+    "membersSub": "{{period}} · {{paid}} of {{total}} fully paid · {{partial}} part paid",
     "filterAll": "All",
     "filterOverdue": "In arrears",
     "filterPending": "Verifying",
-    "filterPaid": "Paid",
+    "filterPaid": "Fully paid",
     "filterLabel": "Filter members",
     "colMember": "Member",
     "colDue": "Due",
@@ -1188,7 +1196,27 @@
     "daysAgo": "{{n}} days ago",
     "ledgerEntries": "{{n}} entries intact",
     "ledgerBroken": "Problem found",
-    "safetyMore": "Open System status"
+    "safetyMore": "Open System status",
+    "panelAll": "All tasks",
+    "panelVote": "Running votes",
+    "panelVerify": "Checks and approvals",
+    "panelExecute": "Proposals to carry out",
+    "panelArrears": "Arrears",
+    "panelLabel": "Task panel",
+    "panelOpen": "Open the panel",
+    "panelClose": "Close the panel",
+    "panelItem": "{{label}} ({{n}})",
+    "panelNothing": "Nothing waiting here.",
+    "inHand": "Waiting for you",
+    "watch": "Keep an eye on",
+    "verifyAction": "Check it",
+    "openAction": "Open",
+    "executeAction": "Carry out",
+    "executeSub": "Approved, not carried out yet",
+    "matrixAction": "Open the matrix",
+    "moreItems": "{{n}} more",
+    "filterPartial": "Part paid",
+    "stillDue": "{{amount}} still due this month"
   },
   "matrixPage": {
     "title": "Matrix",

@@ -6,7 +6,7 @@ export function LoadError({ error, onRetry }: { error: unknown; onRetry?: () => 
   const { t } = useTranslation();
   const { message, requestId } = errorMessage(t, error);
   return (
-    <div role="alert" className="rounded-lg border border-border bg-card p-4">
+    <div role="alert" className="rounded-lg border border-border bg-card shadow-card p-4">
       <p className="text-bad">{message}</p>
       {requestId && (
         <p className="mt-1 select-all text-sm text-muted">

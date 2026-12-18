@@ -162,7 +162,7 @@ export function ConstitutionPage() {
             </section>
             {pdf.error && <LoadError error={pdf.error} />}
 
-            <label className="flex h-[52px] items-center gap-2.5 rounded-lg border border-edge bg-soft px-3.5 text-muted focus-within:border-accent">
+            <label className="flex h-[52px] items-center gap-2.5 rounded-lg border border-edge bg-field px-3.5 text-muted focus-within:border-accent">
               <input
                 type="text"
                 value={query}

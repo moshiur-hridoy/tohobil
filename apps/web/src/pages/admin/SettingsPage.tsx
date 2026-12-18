@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadError } from '../../components/StateViews';
+import { LookPicker } from '../../components/LookPicker';
 import { AdminHeader, AdminPage, BTN_PRIMARY, Card, CardHead, FieldLabel, ICONS, Notice } from '../../components/admin';
 import { Icon, DateInput, Switch } from '../../components/ui';
 import { FEATURE_KEYS, type FeatureKey, PAYMENT_METHODS, type PaymentMethod, type TelegramStatus } from '@barakah/shared';
@@ -98,7 +99,12 @@ export function SettingsPage() {
           {tab === 'general' && <><GeneralSection data={settings.data} /><FeatureCard /></>}
           {tab === 'payments' && <PaymentsSection data={settings.data} />}
           {tab === 'telegram' && <TelegramCard />}
-          {tab === 'device' && <SidePanelCard />}
+          {tab === 'device' && (
+            <>
+              <LookCard />
+              <SidePanelCard />
+            </>
+          )}
         </div>
       </div>
     </AdminPage>
@@ -261,6 +267,20 @@ function PaymentsSection({ data }: { data: SettingsResponse | undefined }) {
           ])
         }
       />
+    </Card>
+  );
+}
+
+/** Warm or cool colours on this device; applied at once, like the side panel below. */
+function LookCard() {
+  const { t } = useTranslation();
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+      <div className="min-w-0">
+        <h2 className="text-lead font-bold">{t('theme.look')}</h2>
+        <p className="text-meta text-muted">{t('theme.lookHint')}</p>
+      </div>
+      <LookPicker />
     </Card>
   );
 }

@@ -154,7 +154,7 @@ Money and counts that line up use `tabular-nums`. Format amounts with `taka()`, 
 
 The cashier menu, the dashboard, its task panel and the member app's bottom tab bar use **Phosphor** (`@phosphor-icons/react`): `regular` weight at rest, `duotone` for the chosen menu item or view and for icon chips. Other screens and controls still use the path icons of `Icon` / `Chip` (`components/ui.tsx`); do not mix both inside one component.
 
-From `lg` the cashier screens are up to three columns: the menu (folds to a 68px icon rail), the page, and on the dashboard the task panel (`pages/admin/ActionPanel.tsx`), a 56px icon bar at the right edge with a 320px panel that folds away. Anything waiting for a person arrives in that panel as a card; the page itself shows figures and lists. Both folds are remembered on the device.
+From `lg` the cashier screens are up to three columns: the menu (folds to a 68px icon rail), the page, and on the dashboard the task panel (`pages/admin/ActionPanel.tsx`), a 56px icon bar at the right edge with a 320px panel that folds away. Anything waiting for a person arrives in that panel as a card; the page itself shows figures and lists. Both folds are remembered on the device. Below `lg` the same icons become a bar fixed to the bottom of the screen (`bg-card`, top border, safe-area padding), icons only with their counts, and each opens its notices in a bottom sheet (`rounded-t-xl`); the page keeps room under its last card for the bar.
 
 ## Elevation, spacing, touch
 

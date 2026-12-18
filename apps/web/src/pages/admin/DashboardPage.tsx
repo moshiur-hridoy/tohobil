@@ -84,7 +84,7 @@ export function AdminDashboard() {
 
   return (
     // Three columns from `lg`: the menu, this page, and the task panel running to the right edge.
-    <div className="flex flex-col gap-5 lg:-my-6 lg:-mr-6 lg:flex-row lg:items-stretch lg:gap-0">
+    <div className="flex flex-col gap-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:-my-6 lg:-mr-6 lg:flex-row lg:items-stretch lg:gap-0 lg:pb-0">
       <div className="min-w-0 flex-1 lg:py-6 lg:pr-5">
         <div className="mx-auto max-w-[1400px] space-y-5">
           {/* Header: where we are in time, and the two places the cashier goes most */}

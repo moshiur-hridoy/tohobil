@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,11 +15,15 @@ import { fmtInstant } from '../../lib/dates';
 import { formatCount } from '../../lib/format';
 import { arrearsOf, taka } from '../../lib/money';
 import { useStoredFlag } from '../../lib/navPrefs';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { ApprovalRow, MemberRow, ObjectionRow, Page, PaymentRow, ProposalSummary } from '../../lib/types';
 
 /**
  * The dashboard's right-hand column (owner request): everything that waits for someone arrives here as
  * a notice. An icon bar picks a kind; pressing the chosen icon again folds the panel away.
+ *
+ * On a phone there is no column: the icons become a bar along the bottom of the screen, and pressing one
+ * lifts the notices of that kind up in a bottom sheet (owner request, like the Claude and Sodai apps).
  */
 
 type Kind = 'vote' | 'verify' | 'execute' | 'arrears';
@@ -71,6 +76,8 @@ export function ActionPanel({ pending, approvals, objections, votes, approved, m
   const { t } = useTranslation();
   const { me } = useAuth();
   const [view, setView] = useState<View>('all');
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [sheet, setSheet] = useState(false);
   // Open where there is room beside the page. On a phone or a narrow laptop it starts folded: the icon
   // bar and its counts say what is waiting without pushing the figures down.
   const [open, setOpen] = useStoredFlag('barakah.taskPanel', () => window.innerWidth >= 1280);
@@ -148,84 +155,123 @@ export function ActionPanel({ pending, approvals, objections, votes, approved, m
   const title = t(VIEWS.find(([v]) => v === view)![1]);
   const toggleLabel = t(open ? 'adminDash.panelClose' : 'adminDash.panelOpen');
 
+  const body = error ? (
+    <LoadError error={error as Error} onRetry={onRetry} />
+  ) : !loaded ? (
+    <div className="space-y-2">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
+  ) : shown.length === 0 ? (
+    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-4 py-8 text-center shadow-card">
+      <CheckCircleIcon size={36} weight="duotone" className="text-ok" aria-hidden="true" />
+      <p className="text-sm font-bold">{view === 'all' ? t('adminDash.tasksDone') : t('adminDash.panelNothing')}</p>
+      {view === 'all' && <p className="text-xs text-muted">{t('adminDash.tasksDoneSub')}</p>}
+    </div>
+  ) : (
+    groups.filter(([, list]) => list.length > 0).map(([heading, list]) => (
+      <section key={heading ?? view} className="space-y-2.5">
+        {heading && (
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            {t(heading)} · {formatCount(list.reduce((n, i) => n + i.count, 0))}
+          </h3>
+        )}
+        {list.map((i) => <div key={i.key}>{i.node}</div>)}
+      </section>
+    ))
+  );
+
+  /** One button per kind, with its count; the caller says which is chosen and what pressing does. */
+  const viewButtons = (isActive: (v: View) => boolean, press: (v: View) => void, size: string) =>
+    VIEWS.map(([v, key, IconFor]) => {
+      const n = loaded ? countOf(v) : 0;
+      const active = isActive(v);
+      const label = t('adminDash.panelItem', { label: t(key), n: formatCount(n) });
+      return (
+        <button
+          key={v}
+          type="button"
+          aria-label={label}
+          aria-pressed={active}
+          title={label}
+          onClick={() => press(v)}
+          className={`grid ${size} shrink-0 place-items-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-foreground'}`}
+        >
+          <span className="relative grid place-items-center">
+            <IconFor size={24} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
+            {n > 0 && (
+              <span aria-hidden="true" className={`absolute -right-2.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-2xs font-bold leading-none ${v === 'arrears' ? 'bg-bad text-on-bad' : 'bg-accent-fill text-on-accent'}`}>
+                {formatCount(n)}
+              </span>
+            )}
+          </span>
+        </button>
+      );
+    });
+
+  // A phone: the icons along the bottom, their notices in a sheet that rises from it.
+  if (!wide) {
+    return (
+      <>
+        <nav aria-label={t('adminDash.panelLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-lift">
+          <div className="mx-auto flex max-w-lg items-center gap-1 px-2 py-1.5">
+            {viewButtons((v) => sheet && view === v, (v) => { setView(v); setSheet(true); }, 'h-12 min-w-0 flex-1')}
+          </div>
+        </nav>
+        <Dialog.Root open={sheet} onOpenChange={setSheet}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              data-testid="action-panel"
+              className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-xl border border-border bg-background shadow-lift"
+            >
+              <div className="mx-auto mt-2 h-1 w-10 rounded-sm bg-border" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-2">
+                <Dialog.Title className="text-lead font-bold">{title}</Dialog.Title>
+                <Dialog.Close aria-label={t('adminDash.panelClose')} title={t('adminDash.panelClose')} className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
+                  <XIcon size={18} aria-hidden="true" />
+                </Dialog.Close>
+              </div>
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2">{body}</div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </>
+    );
+  }
+
   return (
-    <aside
-      aria-label={t('adminDash.panelLabel')}
-      className="order-first flex min-w-0 shrink-0 flex-col lg:sticky lg:top-0 lg:order-last lg:h-screen lg:flex-row lg:border-l lg:border-border"
-    >
+    <aside aria-label={t('adminDash.panelLabel')} className="sticky top-0 flex h-screen min-w-0 shrink-0 flex-row border-l border-border">
       {open && (
-        <div className="order-last flex min-w-0 flex-col rounded-lg bg-background lg:order-first lg:w-80 lg:rounded-none" data-testid="action-panel">
-          <div className="flex items-center justify-between gap-2 py-2 lg:px-4 lg:pt-5">
+        <div className="flex w-80 min-w-0 flex-col bg-background" data-testid="action-panel">
+          <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-5">
             <h2 className="text-lead font-bold">{title}</h2>
             <button type="button" onClick={() => setOpen(false)} aria-label={t('adminDash.panelClose')} title={t('adminDash.panelClose')} className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring">
               <XIcon size={18} aria-hidden="true" />
             </button>
           </div>
-          <div className="space-y-4 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-4">
-            {error ? (
-              <LoadError error={error as Error} onRetry={onRetry} />
-            ) : !loaded ? (
-              <div className="space-y-2">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
-            ) : shown.length === 0 ? (
-              <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-4 py-8 text-center shadow-card">
-                <CheckCircleIcon size={36} weight="duotone" className="text-ok" aria-hidden="true" />
-                <p className="text-sm font-bold">{view === 'all' ? t('adminDash.tasksDone') : t('adminDash.panelNothing')}</p>
-                {view === 'all' && <p className="text-xs text-muted">{t('adminDash.tasksDoneSub')}</p>}
-              </div>
-            ) : (
-              groups.filter(([, list]) => list.length > 0).map(([heading, list]) => (
-                <section key={heading ?? view} className="space-y-2.5">
-                  {heading && (
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
-                      {t(heading)} · {formatCount(list.reduce((n, i) => n + i.count, 0))}
-                    </h3>
-                  )}
-                  {list.map((i) => <div key={i.key}>{i.node}</div>)}
-                </section>
-              ))
-            )}
-          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">{body}</div>
         </div>
       )}
 
-      {/* The icon bar: across the top on a phone, down the right edge from `lg`. */}
-      <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1.5 shadow-card lg:w-14 lg:flex-col lg:gap-1.5 lg:rounded-none lg:border-y-0 lg:border-r-0 lg:py-4 lg:shadow-none">
-        {VIEWS.map(([v, key, IconFor]) => {
-          const n = loaded ? countOf(v) : 0;
-          const active = open && view === v;
-          const label = t('adminDash.panelItem', { label: t(key), n: formatCount(n) });
-          return (
-            <button
-              key={v}
-              type="button"
-              aria-label={label}
-              aria-pressed={active}
-              title={label}
-              onClick={() => {
-                if (active) setOpen(false);
-                else {
-                  setView(v);
-                  setOpen(true);
-                }
-              }}
-              className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-foreground'}`}
-            >
-              <IconFor size={22} weight={active ? 'duotone' : 'regular'} aria-hidden="true" />
-              {n > 0 && (
-                <span aria-hidden="true" className={`absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-2xs font-bold leading-none ${v === 'arrears' ? 'bg-bad text-on-bad' : 'bg-accent-fill text-on-accent'}`}>
-                  {formatCount(n)}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* The icon bar: down the right edge. */}
+      <div className={`flex w-14 flex-col items-center gap-1.5 bg-card py-4 ${open ? 'border-l border-border' : ''}`}>
+        {viewButtons(
+          (v) => open && view === v,
+          (v) => {
+            if (open && view === v) setOpen(false);
+            else {
+              setView(v);
+              setOpen(true);
+            }
+          },
+          'h-11 w-11',
+        )}
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-label={toggleLabel}
           aria-expanded={open}
           title={toggleLabel}
-          className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring lg:ml-0 lg:mt-auto"
+          className="mt-auto grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         >
           <SidebarSimpleIcon size={20} mirrored aria-hidden="true" />
         </button>

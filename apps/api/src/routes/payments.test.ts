@@ -622,4 +622,23 @@ describe('payments', () => {
     );
     expect(mismatch).toEqual([]);
   });
+
+  // Last: it adds a levy due that earlier tests, which count a member's dues, must not see.
+  dbIt('a waiting monthly payment does not lock the levy; a waiting levy payment does', async () => {
+    await q(
+      `INSERT INTO dues (member_id, period, kind, shares_snapshot, amount_paisa, due_date)
+       VALUES ($1, '2026-08', 'levy', 1, 100000, '2026-08-20')`,
+      [m.M05],
+    );
+    const flags = async () => {
+      const items = (await call('GET', `/dues?member_id=${m.M05}`, s.M02.access_token)).json().items as Array<{ kind: string; under_verification: boolean }>;
+      return Object.fromEntries(['monthly', 'levy'].map((k) => [k, items.filter((i) => i.kind === k).every((i) => i.under_verification)]));
+    };
+    const monthly = (await submit(s.M05.access_token, { amount_paisa: '1000' })).json().id as string;
+    expect(await flags()).toEqual({ monthly: true, levy: false });
+    const levy = (await submit(s.M05.access_token, { amount_paisa: '1000', purpose: 'levy' })).json().id as string;
+    expect(await flags()).toEqual({ monthly: true, levy: true });
+    for (const id of [monthly, levy]) await call('POST', `/payments/${id}/reject`, s.M01.access_token, { reason: 'test cleanup' });
+  });
+
 });

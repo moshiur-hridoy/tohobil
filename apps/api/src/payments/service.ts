@@ -1049,7 +1049,7 @@ export async function entryPreview(deps: PaymentDeps, input: EntryPreviewQuery):
   ];
   const outstanding = new Map([...dues, ...fines].map((x) => [x.id, x.outstanding]));
   const details = await deps.pool.query(
-    `SELECT d.id, d.period, d.kind, d.due_date::text AS due_date, d.amount_paisa FROM dues d WHERE d.id = ANY($1::uuid[])
+    `SELECT d.id, d.period, d.kind, v.due_date::text AS due_date, d.amount_paisa FROM dues d JOIN v_due_status v ON v.due_id = d.id WHERE d.id = ANY($1::uuid[])
      UNION ALL
      SELECT f.id, d.period, 'fine', NULL, f.amount_paisa FROM fines f LEFT JOIN dues d ON d.id = f.due_id WHERE f.id = ANY($2::uuid[])`,
     [dues.map((d) => d.id), fines.map((f) => f.id)],

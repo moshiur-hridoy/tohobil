@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { financingPaySchema, levyExpenseSchema, levyRemitSchema, uuidSchema } from '@barakah/shared';
+import { financingPaySchema, levyExpenseSchema, levyExtendSchema, levyRemitSchema, periodSchema, uuidSchema } from '@barakah/shared';
 import { requireAuth, type Guards } from '../auth/guards';
 import {
+  extendLevyDeadline,
   levySummary,
   listFinancing,
   listMovableCosts,
@@ -48,6 +49,12 @@ export function obligationRoutes(deps: ObligationDeps, guards: Guards) {
       '/levy/remittances',
       { preValidation: cashierStepUp, schema: { body: levyRemitSchema } },
       (req) => remitLevy(deps, actor(req), req.body),
+    );
+
+    app.post(
+      '/levy/:period/extend',
+      { preValidation: cashierStepUp, schema: { params: z.object({ period: periodSchema }), body: levyExtendSchema } },
+      (req) => extendLevyDeadline(deps, actor(req), req.params.period, req.body),
     );
 
     app.get('/special-contributions', { preValidation: authenticate }, () => specialSummary(deps.pool));

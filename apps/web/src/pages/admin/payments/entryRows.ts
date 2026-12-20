@@ -151,3 +151,41 @@ export function allocationsFor(rows: readonly EntryRow[]): Array<{ due_id?: stri
     .filter((r) => !r.projected && r.covered > 0n)
     .map((r) => ({ ...(r.kind === 'fine' ? { fine_id: r.key } : { due_id: r.key }), amount_paisa: r.covered.toString() }));
 }
+
+export type EntryPurpose = 'dues' | 'levy' | 'special';
+
+/** Which payment purpose a row belongs to: levy and special contributions are paid on their own. */
+export const purposeOfKind = (kind: string): EntryPurpose => (kind === 'levy' || kind === 'special' ? kind : 'dues');
+
+/**
+ * One list for everything a member owes. The monthly preview comes first, then the levy and special
+ * contributions, then the months already generated ahead, so money sent together pays what is due
+ * before it runs into the future. The server still keeps one purpose per payment (levy money is
+ * never capital, 18.7); `paymentParts` splits the list back into those payments.
+ */
+export function mergePreviews(main: EntryPreview, extras: readonly EntryPreview[]): EntryPreview {
+  return {
+    ...main,
+    items: [...main.items.filter((i) => !i.ahead), ...extras.flatMap((e) => e.items), ...main.items.filter((i) => i.ahead)],
+  };
+}
+
+export interface PaymentPart {
+  purpose: EntryPurpose;
+  amount: bigint;
+  rows: EntryRow[];
+}
+
+/**
+ * The payments the rows turn into, one per purpose that receives money, monthly dues first. Whatever
+ * the rows do not take stays with the monthly payment as the member's credit.
+ */
+export function paymentParts(rows: readonly EntryRow[], leftover: bigint): PaymentPart[] {
+  return (['dues', 'levy', 'special'] as const)
+    .map((purpose) => {
+      const mine = rows.filter((r) => purposeOfKind(r.kind) === purpose);
+      const covered = mine.reduce((s, r) => s + r.covered, 0n);
+      return { purpose, rows: mine, amount: purpose === 'dues' ? covered + leftover : covered };
+    })
+    .filter((p) => p.amount > 0n);
+}

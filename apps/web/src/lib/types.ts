@@ -597,7 +597,7 @@ export interface LevySummary {
   /** The cashier may spend up to this without a vote. */
   limit_paisa: string | null;
   entries: LevyEntry[];
-  levies: Array<{ period: string; members: number; total_paisa: string; outstanding_paisa: string }>;
+  levies: Array<{ period: string; members: number; total_paisa: string; outstanding_paisa: string; due_date: string }>;
 }
 
 export interface ConstitutionVersionSummary {

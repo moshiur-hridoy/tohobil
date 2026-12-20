@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocationsFor, entryRows, pickedTotal, togglePick, type EntryPreview, type PreviewItem } from './entryRows';
+import { allocationsFor, entryRows, mergePreviews, paymentParts, pickedTotal, togglePick, type EntryPreview, type PreviewItem } from './entryRows';
 
 const TODAY = '2026-10-22';
 const due = (period: string, outstanding: string, extra: Partial<PreviewItem> = {}): PreviewItem => ({
@@ -134,5 +134,45 @@ describe('entryRows on a day early in the month', () => {
     const { rows } = entryRows({ items: [nov], credit_paisa: '0', monthly: { period: '2026-11', amount_paisa: '2000000' } }, 0n, today);
     expect(rows[0]).toMatchObject({ period: '2026-11', status: 'unpaid' });
     expect(rows.slice(1).every((r) => r.status === 'advance' && (r.period ?? '') > '2026-11')).toBe(true);
+  });
+});
+
+describe('levy beside the months', () => {
+  const open = (period: string): PreviewItem => due(period, '1000000', { due_date: `${period}-10`, ahead: false });
+  const main: EntryPreview = { items: [open('2026-09'), open('2026-10'), due('2026-11', '1000000')], credit_paisa: '0', monthly: { period: '2026-11', amount_paisa: '1000000' } };
+  const levy: EntryPreview = {
+    items: [due('2026-10', '500000', { due_id: 'levy-1', kind: 'levy', due_date: '2026-10-20', ahead: false })],
+    credit_paisa: '0',
+    monthly: null,
+  };
+  const merged = mergePreviews(main, [levy]);
+
+  it('lists the levy after the open months and before the months ahead', () => {
+    const { rows } = entryRows(merged, 0n, TODAY);
+    expect(rows.slice(0, 4).map((r) => [r.kind, r.period])).toEqual([
+      ['monthly', '2026-09'],
+      ['monthly', '2026-10'],
+      ['levy', '2026-10'],
+      ['monthly', '2026-11'],
+    ]);
+  });
+
+  it('one amount covers the months and the levy, and splits into one payment each', () => {
+    const { rows, leftover } = entryRows(merged, 2500000n, TODAY);
+    const parts = paymentParts(rows, leftover);
+    expect(parts.map((p) => [p.purpose, p.amount])).toEqual([
+      ['dues', 2000000n],
+      ['levy', 500000n],
+    ]);
+    expect(allocationsFor(parts[1]!.rows)).toEqual([{ due_id: 'levy-1', amount_paisa: '500000' }]);
+  });
+
+  it('credit left over stays with the monthly payment, not the levy', () => {
+    const only: EntryPreview = { items: [], credit_paisa: '0', monthly: null };
+    const { rows, leftover } = entryRows(mergePreviews(only, [levy]), 700000n, TODAY);
+    expect(paymentParts(rows, leftover).map((p) => [p.purpose, p.amount])).toEqual([
+      ['dues', 200000n],
+      ['levy', 500000n],
+    ]);
   });
 });

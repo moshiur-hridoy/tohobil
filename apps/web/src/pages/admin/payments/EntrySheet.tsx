@@ -13,7 +13,7 @@ import { formatCount } from '../../../lib/format';
 import type { MandateRow, MemberRow, ParsedSms, PaymentInstructions } from '../../../lib/types';
 import { DateInput, Optional } from '../../../components/ui';
 import { StatusPill } from '../../../components/StatusPill';
-import { MAX_AHEAD, allocationsFor, entryRows, pickedTotal, togglePick, type EntryPreview, type EntryRow } from './entryRows';
+import { MAX_AHEAD, allocationsFor, entryRows, mergePreviews, paymentParts, pickedTotal, purposeOfKind, togglePick, type EntryPreview, type EntryRow } from './entryRows';
 
 type Purpose = 'dues' | 'special' | 'levy' | 'entry';
 const PURPOSE_LABEL: Record<Purpose, string> = {
@@ -44,8 +44,9 @@ export interface EntryPrefill {
  * Cashier entry: create and confirm a payment in one step (spec 5.4). Used for cash taken in hand
  * and for a pasted SMS. The summary names the effect; nothing is posted until the server answers.
  * A prospective member can only pay their entry price, within the quote's days; once it has lapsed
- * the cashier makes a new quote at today's price first (5.9). A member with an open special
- * contribution or levy picks what the money is for, so it never lands on the monthly dues.
+ * the cashier makes a new quote at today's price first (5.9). A member's open levy and special
+ * contributions are listed in the same rows as the months, so money sent together is entered once;
+ * it is recorded as one payment per purpose, so levy money never lands on the monthly dues.
  */
 export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; onClose: () => void; prefill: EntryPrefill | null; onDone: () => void }) {
   const { t } = useTranslation();
@@ -64,7 +65,6 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
   const [smsTrx, setSmsTrx] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayDhaka());
-  const [purpose, setPurpose] = useState<Purpose>('dues');
   // Dues the member sent straight to a shop under its standing approval (ASSUMPTIONS 131).
   const [shopId, setShopId] = useState('');
   const mandates = useQuery({
@@ -73,7 +73,6 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
     select: (r) => r.items.filter((m) => m.status === 'active'),
     enabled: open,
   });
-  const shop = purpose === 'dues' ? (mandates.data?.find((m) => m.partner_id === shopId) ?? null) : null;
   const [requoteError, setRequoteError] = useState<unknown>(null);
   const [requoting, setRequoting] = useState(false);
   // Rows the cashier ticked one by one; null while the typed amount simply fills the rows top down.
@@ -98,6 +97,8 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
 
   const member = members.data?.items.find((m) => m.id === memberId);
   const prospective = member?.status === 'prospective';
+  const purpose: Purpose = prospective ? 'entry' : 'dues';
+  const shop = purpose === 'dues' ? (mandates.data?.find((m) => m.partner_id === shopId) ?? null) : null;
   const detail = useQuery({
     queryKey: ['member', memberId],
     queryFn: () => api<{ dues: Array<{ kind: string; outstanding_paisa: string }> }>(`/members/${memberId}`),
@@ -110,11 +111,10 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
   });
   const q = quote.data?.quote ?? null;
 
-  const purposes: Purpose[] = prospective
-    ? ['entry']
-    : ['dues', ...(['special', 'levy'] as const).filter((k) => detail.data?.dues.some((d) => d.kind === k && BigInt(d.outstanding_paisa) > 0n))];
+  // Levy and special contributions join the month rows, except for money sent to a shop (that is gold
+  // bought for monthly dues only).
+  const extraPurposes = prospective || shop ? [] : (['levy', 'special'] as const).filter((k) => detail.data?.dues.some((d) => d.kind === k && BigInt(d.outstanding_paisa) > 0n));
   useEffect(() => {
-    setPurpose(prospective ? 'entry' : 'dues');
     setRequoteError(null);
     setPicked(null);
   }, [memberId, prospective]);
@@ -138,13 +138,23 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
 
   const paisa = parseAmountInput(amount);
   // The member's open months, filled with the typed amount in the order the server will pay them.
-  const preview = useQuery({
-    queryKey: ['entry-preview', memberId, purpose],
-    queryFn: () => api<EntryPreview>(`/payments/entry-preview?member_id=${memberId}&purpose=${purpose}`),
-    enabled: open && !!memberId && !prospective && purpose !== 'entry',
-  });
-  const fill = preview.data && purpose !== 'entry' ? entryRows(preview.data, BigInt(paisa ?? '0'), todayDhaka(), picked) : null;
-  const allocations = fill ? allocationsFor(fill.rows) : [];
+  const usePreviewOf = (p: 'dues' | 'levy' | 'special', on: boolean) =>
+    useQuery({
+      queryKey: ['entry-preview', memberId, p],
+      queryFn: () => api<EntryPreview>(`/payments/entry-preview?member_id=${memberId}&purpose=${p}`),
+      enabled: open && !!memberId && !prospective && on,
+    });
+  const preview = usePreviewOf('dues', true);
+  const levyPreview = usePreviewOf('levy', extraPurposes.includes('levy'));
+  const specialPreview = usePreviewOf('special', extraPurposes.includes('special'));
+  const extraPreviews = [extraPurposes.includes('levy') ? levyPreview.data : undefined, extraPurposes.includes('special') ? specialPreview.data : undefined].filter((x): x is EntryPreview => !!x);
+  const extrasLoading = (extraPurposes.includes('levy') && !levyPreview.data) || (extraPurposes.includes('special') && !specialPreview.data);
+  const fill =
+    preview.data && purpose !== 'entry' && !extrasLoading
+      ? entryRows(mergePreviews(preview.data, extraPreviews), BigInt(paisa ?? '0'), todayDhaka(), picked)
+      : null;
+  // One payment per purpose that gets money; the monthly one carries any credit left over.
+  const parts = fill ? paymentParts(fill.rows, fill.leftover) : [];
   const tap = (rowKey: string) => {
     if (!fill) return;
     const next = togglePick(fill.rows, picked, rowKey);
@@ -152,7 +162,7 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
     setAmount(paisaToDecimal(pickedTotal(fill.rows, next)));
   };
   const aheadPaid = fill?.rows.reduce((s, r) => s + (r.status === 'advance' ? r.covered : 0n), 0n) ?? 0n;
-  const forPeriods = [...new Set(fill?.rows.flatMap((r) => (r.covered > 0n && r.period ? [r.period] : [])) ?? [])];
+  const forPeriods = [...new Set(fill?.rows.flatMap((r) => (r.covered > 0n && r.period && purposeOfKind(r.kind) === 'dues' ? [r.period] : [])) ?? [])];
   const needsTrx = method === 'bkash' || method === 'nagad' || method === 'bank';
   const entryBlocked = purpose === 'entry' && (!q || date > q.pay_by);
   // The sender's last 4 digits are the only thing asked for (ASSUMPTIONS 126). They are not a TrxID
@@ -176,25 +186,35 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
     .slice(0, 500);
 
   const submit = async () => {
-    await api('/payments/cashier-entry', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key.current },
-      body: {
-        member_id: memberId,
-        amount_paisa: paisa,
-        method,
-        ...(trxId ? { trx_id: trxId } : {}),
-        ...(sentNote ? { note: sentNote } : {}),
-        paid_at: dayToIso(date),
-        ...(purpose !== 'dues' ? { purpose } : {}),
-        ...(forPeriods.length > 0 ? { for_periods: forPeriods.slice(0, 24) } : {}),
-        // Exactly what the rows show, so a month's fine is paid with that month (ASSUMPTIONS 61). Money
-        // sent to a shop never pays a fine (fines are charity money), so those lines are left out.
-        ...(shop ? { partner_id: shop.partner_id } : {}),
-        ...(allocations.length > 0 ? { allocations: shop ? allocations.filter((a) => !a.fine_id) : allocations } : {}),
-        ...(prefill?.rawSms ? { raw_sms: prefill.rawSms } : {}),
-      },
-    });
+    // Entry money is one payment. Otherwise one payment per purpose that gets money, in order, each with
+    // its own idempotency key: if the second fails, trying again repeats the first as a no-op and
+    // finishes the rest. The TrxID and the pasted SMS belong to the first payment only.
+    const sends =
+      purpose === 'entry' || parts.length === 0
+        ? [{ purpose, amount: paisa as string, rows: [] as EntryRow[] }]
+        : parts.map((p) => ({ purpose: p.purpose, amount: p.amount.toString(), rows: p.rows }));
+    for (const [n, send] of sends.entries()) {
+      const lines = allocationsFor(send.rows);
+      await api('/payments/cashier-entry', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': n === 0 ? key.current : `${key.current}-${send.purpose}` },
+        body: {
+          member_id: memberId,
+          amount_paisa: send.amount,
+          method,
+          ...(trxId && n === 0 ? { trx_id: trxId } : {}),
+          ...(sentNote ? { note: sentNote } : {}),
+          paid_at: dayToIso(date),
+          ...(send.purpose !== 'dues' ? { purpose: send.purpose } : {}),
+          ...(send.purpose === 'dues' && forPeriods.length > 0 ? { for_periods: forPeriods.slice(0, 24) } : {}),
+          // Exactly what the rows show, so a month's fine is paid with that month (ASSUMPTIONS 61). Money
+          // sent to a shop never pays a fine (fines are charity money), so those lines are left out.
+          ...(shop && send.purpose === 'dues' ? { partner_id: shop.partner_id } : {}),
+          ...(lines.length > 0 ? { allocations: shop ? lines.filter((a) => !a.fine_id) : lines } : {}),
+          ...(prefill?.rawSms && n === 0 ? { raw_sms: prefill.rawSms } : {}),
+        },
+      });
+    }
     await qc.invalidateQueries();
     onDone();
   };
@@ -212,16 +232,6 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
           ))}
         </select>
       </label>
-      {purposes.length > 1 && (
-        <label className="field-label">
-          {t('pay.purposeLabel')}
-          <select className={field} value={purpose} onChange={(e) => setPurpose(e.target.value as Purpose)}>
-            {purposes.map((p) => (
-              <option key={p} value={p}>{t(PURPOSE_LABEL[p])}</option>
-            ))}
-          </select>
-        </label>
-      )}
       {prospective && (
         <div className="rounded-md bg-soft p-3 text-sm">
           {!q ? (
@@ -322,6 +332,7 @@ export function EntrySheet({ open, onClose, prefill, onDone }: { open: boolean; 
         <div className="rounded-md bg-soft p-3">
           <SheetRow label={`${member.code} ${member.full_name}`} value={taka(paisa as string)} strong />
           {purpose !== 'dues' && <SheetRow label={t('pay.purposeLabel')} value={t(PURPOSE_LABEL[purpose])} />}
+          {parts.length > 1 && parts.map((p) => <SheetRow key={p.purpose} label={t(PURPOSE_LABEL[p.purpose])} value={taka(p.amount.toString())} />)}
           <SheetRow label={t('payment.method')} value={PAYMENT_METHOD_LABELS[method].bn} />
           {shop && <SheetRow label={t('pay.whereTitle')} value={shop.partner_name} />}
           <SheetRow label={t('paymentsPage.paidAt')} value={fmtDate(date)} />
@@ -357,7 +368,7 @@ function EntryRowCard({ row, onTap }: { row: EntryRow; onTap: () => void }) {
   const title =
     row.kind === 'fine'
       ? `${t('pay.fineLabel')}${row.period ? ` · ${fmtPeriod(row.period)}` : ''}`
-      : `${row.period ? fmtPeriod(row.period) : ''}${row.kind !== 'monthly' ? ` · ${t(`pay.dueKind.${row.kind}`)}` : ''}`;
+      : [row.period ? fmtPeriod(row.period) : '', row.kind !== 'monthly' ? t(`pay.dueKind.${row.kind}`) : ''].filter(Boolean).join(' · ');
   return (
     <li>
       <label className={`flex min-h-12 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-1.5 ${full ? 'border-accent bg-accent-soft' : part ? 'border-warn bg-warn-bg' : 'border-border bg-card'}`}>

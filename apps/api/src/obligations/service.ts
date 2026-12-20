@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { randomUUID } from 'node:crypto';
-import type { CashAccountCode, Clock, FinancingPay, LevyExpense, LevyExpenseCategory, LevyRemit } from '@barakah/shared';
+import type { CashAccountCode, Clock, FinancingPay, LevyExpense, LevyExpenseCategory, LevyExtend, LevyRemit } from '@barakah/shared';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { accountBalance } from '../lib/nav';
@@ -88,7 +88,8 @@ export async function levySummary(pool: pg.Pool, today: string) {
   });
   const dues = await pool.query(
     `SELECT period, count(*)::int AS members, sum(amount_paisa)::text AS total_paisa,
-            sum(amount_paisa - allocated_paisa)::text AS outstanding_paisa
+            sum(amount_paisa - allocated_paisa)::text AS outstanding_paisa,
+            max(due_date)::text AS due_date
      FROM v_due_status WHERE kind = 'levy' GROUP BY period ORDER BY period DESC`,
   );
   const limit = await getRule(pool, LEVY_LIMIT_RULE, today);
@@ -216,6 +217,52 @@ export async function recordLevyExpense(deps: ObligationDeps, actor: LedgerActor
       }
     }
     return postLevyExpense(tx as pg.PoolClient, actor, today, input);
+  });
+}
+
+/**
+ * `POST /levy/:period/extend` (cashier, step-up): move the last date of that month's levy later, for
+ * every member. Only later: a date cannot be pulled earlier, so nobody becomes overdue by it. A late
+ * fine is never raised on a levy, so this only changes when the levy counts as overdue (and so as an
+ * unpaid month towards a warning). The dues themselves are not touched: an append-only
+ * `due_extensions` row per due carries the new date.
+ */
+export async function extendLevyDeadline(
+  deps: ObligationDeps,
+  actor: LedgerActor,
+  period: string,
+  input: LevyExtend,
+): Promise<{ period: string; from: string; to: string; dues: number }> {
+  return inTransaction(deps.pool, async (tx) => {
+    const res = await tx.query(
+      `SELECT due_id, due_date::text AS due_date FROM v_due_status WHERE kind = 'levy' AND period = $1 ORDER BY due_id`,
+      [period],
+    );
+    const rows = res.rows as Array<{ due_id: string; due_date: string }>;
+    if (rows.length === 0) throw notFound('levy.not_found', 'No levy is due in that month');
+    // Lock the dues so two extensions at once cannot both pass the check below.
+    await tx.query(`SELECT id FROM dues WHERE id = ANY($1::uuid[]) FOR UPDATE`, [rows.map((r) => r.due_id)]);
+    const current = rows.map((r) => r.due_date).sort().at(-1)!;
+    if (input.new_due_date <= current) {
+      throw badRequest('levy.extend_later_only', `The new date must be after ${current}`);
+    }
+    for (const r of rows) {
+      await tx.query(
+        `INSERT INTO due_extensions (due_id, new_due_date, reason, created_by) VALUES ($1, $2::date, $3, $4)`,
+        [r.due_id, input.new_due_date, input.reason, actor.userId],
+      );
+    }
+    await audit(tx, {
+      actor: actor.userId,
+      action: 'levy.extend_deadline',
+      entityType: 'levy',
+      entityId: null,
+      before: { period, due_date: current },
+      after: { period, due_date: input.new_due_date, reason: input.reason, dues: rows.length },
+      ip: actor.ip,
+      deviceId: actor.deviceId,
+    });
+    return { period, from: current, to: input.new_due_date, dues: rows.length };
   });
 }
 

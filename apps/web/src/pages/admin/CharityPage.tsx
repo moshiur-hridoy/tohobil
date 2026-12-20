@@ -8,11 +8,11 @@ import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { ListSkeleton } from '../../components/Skeleton';
 import { LoadError } from '../../components/StateViews';
 import { AdminHeader, AdminPage, BTN_SM, BTN_SM_PRIMARY, Card, CardHead, EmptyCard, ICONS, MemberBadge, Segmented } from '../../components/admin';
-import { Chip } from '../../components/ui';
+import { Chip, DateInput } from '../../components/ui';
 import { FilePicker } from '../../components/FilePicker';
 import { api, apiBlob } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { fmtDate } from '../../lib/dates';
+import { fmtDate, fmtPeriod } from '../../lib/dates';
 import { formatCount, localDigits } from '../../lib/format';
 import { parseAmountInput, taka } from '../../lib/money';
 import type { CharityEntry, CharityStatement, FundExpenses, LevyEntry, LevySummary, MovableCosts } from '../../lib/types';
@@ -157,7 +157,9 @@ function CharityFund({ query, canAct }: { query: UseQueryResult<CharityStatement
 function LevyFund({ query, canAct, onSpend }: { query: UseQueryResult<LevySummary>; canAct: boolean; onSpend: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [extending, setExtending] = useState<LevySummary['levies'][number] | null>(null);
   const lv = query.data;
+  const open = lv?.levies.filter((l) => BigInt(l.outstanding_paisa) > 0n) ?? [];
   const owed = lv?.levies.reduce((n, l) => n + BigInt(l.outstanding_paisa), 0n) ?? 0n;
   return (
     <FundCard
@@ -186,7 +188,61 @@ function LevyFund({ query, canAct, onSpend }: { query: UseQueryResult<LevySummar
       ) : (
         <ul>{lv.entries.map((e) => <LevyRow key={e.seq} e={e} />)}</ul>
       )}
+      {open.length > 0 && (
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold">{t('fundsPage.levyDuesTitle')}</h3>
+          <ul className="divide-y divide-border">
+            {open.map((l) => (
+              <li key={l.period} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{fmtPeriod(l.period)}</span>
+                  <span className="block text-xs text-muted">{t('fundsPage.levyDueBy', { date: fmtDate(l.due_date) })} · {t('fundsPage.levyLeft', { amount: taka(l.outstanding_paisa) })}</span>
+                </span>
+                {canAct && <button type="button" className={BTN_SM} onClick={() => setExtending(l)}>{t('fundsPage.extendDate')}</button>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ExtendSheet levy={extending} onClose={() => setExtending(null)} />
     </FundCard>
+  );
+}
+
+/** The cashier moves a levy's last date later for every member; a levy never earns a fine, so this only changes when it counts as overdue. */
+function ExtendSheet({ levy, onClose }: { levy: LevySummary['levies'][number] | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [date, setDate] = useState('');
+  const [reason, setReason] = useState('');
+  const valid = !!levy && date > levy.due_date && reason.trim().length >= 3;
+  return (
+    <ConfirmSheet
+      open={levy !== null}
+      onClose={() => { onClose(); setDate(''); setReason(''); }}
+      title={t('fundsPage.extendTitle')}
+      confirmLabel={t('common.confirm')}
+      canConfirm={valid}
+      onConfirm={async () => {
+        await api(`/levy/${levy!.period}/extend`, { method: 'POST', body: { new_due_date: date, reason: reason.trim() } });
+        setDate('');
+        setReason('');
+        await qc.invalidateQueries();
+      }}
+    >
+      {levy && (
+        <>
+          <p className="text-sm text-muted">{fmtPeriod(levy.period)} · {t('fundsPage.extendCurrent')}: {fmtDate(levy.due_date)}</p>
+          <label className="field-label">{t('fundsPage.extendNew')}
+            <DateInput className="field w-full" min={levy.due_date} value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field-label">{t('fundsPage.extendReason')}
+            <textarea className="field mt-1 min-h-16 w-full" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder={t('fundsPage.extendReasonExample')} />
+          </label>
+          <p className="field-hint">{t('fundsPage.extendHint')}</p>
+        </>
+      )}
+    </ConfirmSheet>
   );
 }
 

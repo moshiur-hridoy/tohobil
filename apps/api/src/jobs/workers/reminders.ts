@@ -12,7 +12,7 @@ export async function remindDuesJob(deps: JobDeps): Promise<{ queued: number }> 
     return { queued: 0 };
   }
   const res = await deps.pool.query(
-    `SELECT m.id, m.full_name, d.period, d.due_date,
+    `SELECT m.id, m.full_name, d.period, v.due_date,
        d.amount_paisa - COALESCE(al.allocated_paisa,0) AS outstanding_paisa
      FROM members m
      JOIN dues d ON d.member_id = m.id
@@ -23,7 +23,7 @@ export async function remindDuesJob(deps: JobDeps): Promise<{ queued: number }> 
      ) al ON al.due_id = d.id
      WHERE m.status IN ('active','warning')
        AND v.outstanding_paisa > 0
-       AND d.due_date <= today_dhaka() + 5
+       AND v.due_date <= today_dhaka() + 5
        AND NOT EXISTS (
          SELECT 1 FROM payments p
          WHERE p.member_id = m.id AND p.status = 'pending'

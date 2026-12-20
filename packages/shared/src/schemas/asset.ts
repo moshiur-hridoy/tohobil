@@ -109,6 +109,13 @@ export const levyRemitSchema = z.object({
 });
 export type LevyRemit = z.infer<typeof levyRemitSchema>;
 
+/** Move a levy's last date later, for every member's share of it. The reason is kept for the auditor. */
+export const levyExtendSchema = z.object({
+  new_due_date: dateSchema,
+  reason: z.string().trim().min(3).max(500),
+});
+export type LevyExtend = z.infer<typeof levyExtendSchema>;
+
 /**
  * A running cost paid from the levy fund: `DR LEVY_CLEARING, CR <account>`. Up to the rule
  * `levy_expense_max_without_vote_paisa` the cashier records it directly; above it needs a vote.

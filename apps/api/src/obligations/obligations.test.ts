@@ -233,6 +233,35 @@ describe('levy', () => {
     expect(summary.held_paisa).toBe('0');
     expect(summary.remittances).toHaveLength(1);
   });
+
+  dbIt('the cashier can move the levy date later for everyone, never earlier, and no fine ever follows', async () => {
+    const extend = (who: string, body: Record<string, unknown>) => call('POST', '/levy/2026-12/extend', who, body);
+    const body = { new_due_date: '2027-01-31', reason: 'Members asked for more time' };
+    const dueDates = async () => (await q(`SELECT DISTINCT due_date::text AS d, status FROM v_due_status WHERE kind='levy' AND period='2026-12' AND outstanding_paisa > 0`)) as Array<{ d: string; status: string }>;
+    expect((await dueDates()).map((r) => r.d)).toEqual(['2026-12-15']);
+
+    expect((await extend(member.access_token, body)).statusCode).toBe(403);
+    // not earlier, not the same day
+    expect((await extend(cashier.access_token, { ...body, new_due_date: '2026-12-10' })).json().code).toBe('levy.extend_later_only');
+    expect((await extend(cashier.access_token, { ...body, new_due_date: '2026-12-15' })).json().code).toBe('levy.extend_later_only');
+    expect((await call('POST', '/levy/2027-03/extend', cashier.access_token, body)).statusCode).toBe(404);
+
+    const ok = await extend(cashier.access_token, body);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ from: '2026-12-15', to: '2027-01-31', dues: 8 });
+    const after = await dueDates();
+    expect(after.map((r) => r.d)).toEqual(['2027-01-31']);
+    expect(after.every((r) => r.status !== 'overdue')).toBe(true);
+    // the due itself is untouched, and the change is on the audit trail
+    expect(await q(`SELECT 1 FROM dues WHERE kind='levy' AND due_date <> '2026-12-15'`)).toHaveLength(0);
+    expect(await q(`SELECT 1 FROM audit_log WHERE action='levy.extend_deadline'`)).toHaveLength(1);
+    await expect(db!.app.query(`UPDATE due_extensions SET new_due_date = '2026-01-01'`)).rejects.toThrow(/append-only/);
+
+    // a second extension moves it again, and a levy never earns a fine, whatever the date
+    expect((await extend(cashier.access_token, { ...body, new_due_date: '2027-02-28' })).statusCode).toBe(200);
+    expect((await dueDates()).map((r) => r.d)).toEqual(['2027-02-28']);
+    expect(await q(`SELECT 1 FROM fines f JOIN dues d ON d.id = f.due_id WHERE d.kind = 'levy'`)).toHaveLength(0);
+  });
 });
 
 describe('levy fund pays running costs (ASSUMPTIONS 105)', () => {

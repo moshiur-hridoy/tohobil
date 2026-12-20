@@ -50,6 +50,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/api/v1/proposals',
       '/api/v1/assets/{id}/payments',
       '/api/v1/levy/remittances',
+      '/api/v1/levy/{period}/extend',
       '/api/v1/financing',
       '/api/v1/reconciliations',
       '/api/v1/periods/{period}/lock',

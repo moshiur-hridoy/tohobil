@@ -1,12 +1,16 @@
 /**
  * Browser (PWA) push: ask permission, subscribe through the service worker and tell the server.
- * A sign-in creates a new device row on the server, so `useSyncPush` re-sends an existing
- * subscription whenever the app opens signed in.
+ * Push is on by default wherever the browser already allows notifications; only the switch in
+ * settings turns it off. A sign-in creates a new device row on the server, so `useSyncPush`
+ * subscribes (or re-sends the subscription) whenever the app opens signed in.
  */
 import { useEffect } from 'react';
 import { api } from './api';
 
 export type PushState = 'unsupported' | 'needs-install' | 'blocked' | 'off' | 'on' | 'not-configured';
+
+/** Set when the member switches notifications off here: the browser still allows them, so this is the only record of it. */
+const OFF_KEY = 'barakah.push.off';
 
 const isIos = (): boolean => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = (): boolean =>
@@ -43,20 +47,26 @@ export async function pushState(): Promise<PushState> {
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
 
-/** Must run from a tap: asks permission, subscribes and registers this device. */
-export async function enablePush(): Promise<PushState> {
-  const key = await publicKey();
-  if (!key) return 'not-configured';
-  if ((await Notification.requestPermission()) !== 'granted') return pushState();
+async function subscribe(key: string): Promise<void> {
   const reg = await navigator.serviceWorker.ready;
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
   await send(sub);
+}
+
+/** Must run from a tap: asks permission, subscribes and registers this device. */
+export async function enablePush(): Promise<PushState> {
+  const key = await publicKey();
+  if (!key) return 'not-configured';
+  if ((await Notification.requestPermission()) !== 'granted') return pushState();
+  localStorage.removeItem(OFF_KEY);
+  await subscribe(key);
   return 'on';
 }
 
 export async function disablePush(): Promise<PushState> {
+  localStorage.setItem(OFF_KEY, '1');
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   await sub?.unsubscribe();
@@ -64,18 +74,20 @@ export async function disablePush(): Promise<PushState> {
   return pushState();
 }
 
-/** Keeps the server's copy of this device's subscription current. Call once while signed in. */
+/** Turns push on, without asking anything, when the browser allows it and the member has not switched it off. */
+export async function syncPush(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== 'granted' || localStorage.getItem(OFF_KEY)) return;
+  try {
+    const key = await publicKey();
+    if (key) await subscribe(key);
+  } catch {
+    // Offline or not configured: the next app start tries again.
+  }
+}
+
+/** Keeps this device subscribed and the server's copy current. Call once while signed in. */
 export function useSyncPush(signedIn: boolean): void {
   useEffect(() => {
-    if (!signedIn || !pushSupported() || Notification.permission !== 'granted') return;
-    void (async () => {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        if (sub) await send(sub);
-      } catch {
-        // Offline or not configured: the next app start tries again.
-      }
-    })();
+    if (signedIn) void syncPush();
   }, [signedIn]);
 }

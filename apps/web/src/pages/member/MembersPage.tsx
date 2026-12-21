@@ -5,7 +5,7 @@ import { Empty, LoadError } from '../../components/StateViews';
 import { BackButton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { formatCount } from '../../lib/format';
-import { arrearsOf, taka } from '../../lib/money';
+import { payableOf, taka } from '../../lib/money';
 import type { MemberRow } from '../../lib/types';
 import { Avatar } from '../../components/MemberPhoto';
 import { RoleBadges } from '../../components/RoleBadge';
@@ -55,7 +55,7 @@ export function MembersPage() {
                   <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
                     <span>{t('membersPage.shares')}: {formatCount(m.shares)}</span>
                     <span>{t('membersPage.capital')}: {taka(m.capital_paisa)}</span>
-                    <span>{t('membersPage.outstanding')}: {taka(arrearsOf(m))}</span>
+                    <span>{t('membersPage.outstanding')}: {taka(payableOf(m))}</span>
                   </div>
                   {mine.length > 0 && (
                     <details className="mt-2 text-sm">

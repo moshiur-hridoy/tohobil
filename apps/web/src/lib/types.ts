@@ -5,6 +5,15 @@ import type { LevyExpenseCategory, PaymentMethod, ProposalStatus, ProposalType, 
 export type DueStatus = 'paid' | 'paid_late' | 'partial' | 'unpaid' | 'overdue';
 export type PaymentStatus = 'pending' | 'confirmed' | 'rejected' | 'reversed';
 
+export interface OwingItem {
+  period: string | null;
+  /** `monthly` includes a start boost. */
+  kind: 'monthly' | 'levy' | 'special' | 'entry' | 'fine';
+  paisa: string;
+  /** Past its date. */
+  late: boolean;
+}
+
 export interface MemberRow {
   id: string;
   code: string;
@@ -18,6 +27,10 @@ export interface MemberRow {
   outstanding_principal_paisa: string;
   /** Unpaid dues past their due date: arrears (বকেয়া). */
   overdue_paisa: string;
+  /** Payable now but not late yet (this month's dues, a levy still within its date). */
+  open_paisa: string;
+  /** What is payable now, one line per month and kind; missing from answers saved before it existed. */
+  owing?: OwingItem[];
   outstanding_fines_paisa: string;
   overdue_count: number;
   current_period: string;

@@ -15,7 +15,6 @@ import { APP_VERSION } from '../lib/changelog';
 import { localDigits } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
-import { PushPrompt } from '../components/PushPrompt';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { PullToRefresh, useRefreshData } from '../components/PullToRefresh';
 import { OwnerConflictBanner } from '../components/OwnerConflictBanner';
@@ -280,7 +279,6 @@ export function CashierLayout() {
       <main className="min-w-0 flex-1">
         <OfflineBanner />
         <OwnerConflictBanner />
-        <PushPrompt />
         <PullToRefresh onRefresh={refreshData}>
           <div className="p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:p-6">
             <Outlet />

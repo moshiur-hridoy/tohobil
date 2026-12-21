@@ -848,3 +848,26 @@ describe('GET /fines', () => {
     expect(new Set([...first.items, ...second.items].map((i) => i.id)).size).toBe(4);
   });
 });
+
+// Last in the file: the levy it adds must not be counted by the tests above.
+describe('GET /members open_paisa', () => {
+  dbIt('counts a levy still within its date as open, not as overdue', async () => {
+    const row = async () => ((await get('/members', token.M02)).json() as { items: Array<Record<string, string>> }).items.find((i) => i['code'] === 'M02')!;
+    const before = await row();
+    await q(
+      `INSERT INTO dues (member_id, period, kind, shares_snapshot, amount_paisa, due_date)
+       VALUES ($1, '2026-11', 'levy', 1, 20000, '2099-01-01')`,
+      [m.M02],
+    );
+    const after = await row();
+    expect(BigInt(after['open_paisa']!) - BigInt(before['open_paisa']!)).toBe(20000n);
+    expect(after['overdue_paisa']).toBe(before['overdue_paisa']);
+    // the month-by-month lines add up to the same money, for every member
+    type Sum = { overdue_paisa: string; open_paisa: string; outstanding_fines_paisa: string; owing: Array<{ period: string; kind: string; paisa: string; late: boolean }> };
+    const { items } = (await get('/members', token.M02)).json() as { items: Sum[] };
+    for (const i of items) {
+      expect(i.owing.reduce((n, o) => n + BigInt(o.paisa), 0n)).toBe(BigInt(i.overdue_paisa) + BigInt(i.open_paisa) + BigInt(i.outstanding_fines_paisa));
+    }
+    expect((after as unknown as Sum).owing).toContainEqual({ period: '2026-11', kind: 'levy', paisa: '20000', late: false });
+  });
+});

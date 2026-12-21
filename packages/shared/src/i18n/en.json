@@ -48,9 +48,20 @@
     "paidOf": "{{paid}}/{{total}} paid",
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
-    "totalOwed": "Owes {{amount}} in total",
     "partPaid": "Paid {{amount}}",
-    "groupOwed": "Owed by everyone",
+    "groupOwed": "Everyone still has to pay",
+    "paidNothing": "Nothing paid this month",
+    "stillToPay": "Total to pay",
+    "otherFine": "Other fines",
+    "owingLate": "overdue",
+    "owingInTime": "still in time",
+    "owingKind": {
+      "monthly": "Monthly",
+      "levy": "Levy",
+      "special": "Special",
+      "entry": "Entry",
+      "fine": "Fine"
+    },
     "noDuesInMonth": "No one had a due this month.",
     "duesNotYetCreated": "This month's dues are not created yet. Money paid in advance is kept as credit and goes to them once they are.",
     "split": {
@@ -781,7 +792,7 @@
     "state": {
       "on": "Notifications are on for this phone.",
       "off": "Turn them on to get dues, vote and payment news on this phone.",
-      "blocked": "Notifications are blocked in the browser. Allow them in the browser's site settings.",
+      "blocked": "Notifications are turned off on this phone. Turn them on in the phone's Settings → Apps → Barakah (or Chrome) → Notifications. In a browser you can also choose \"Allow\" from the lock icon beside the address.",
       "needs-install": "On iPhone, first add the app to the Home Screen (Share button, then Add to Home Screen) and open it from there.",
       "unsupported": "This browser cannot show notifications. Use Chrome or Safari.",
       "not-configured": "Notifications are not set up yet. Tell the cashier."
@@ -2411,6 +2422,8 @@
       "system": "Backups, the ledger check and the server"
     },
     "members": {
+      "payable": "To pay",
+      "openPart": "{{amount}} still in time",
       "sub": "{{members}} members · {{shares}} shares",
       "statActive": "Active members",
       "statShares": "Total shares",
@@ -2821,16 +2834,6 @@
     "confirmBody": "This notice goes to {{n}} members' phones.",
     "confirmBodySms": "A notification and an SMS go to {{n}} members.",
     "sent": "Notice sent to {{n}} members."
-  },
-  "pushPrompt": {
-    "title": "Turn on notifications",
-    "turnOn": "Turn on",
-    "later": "Remind me later",
-    "body": {
-      "off": "Turn them on to get dues, votes, payments and urgent fund notices on this phone at once. When the phone asks, tap \"Allow\".",
-      "blocked": "Notifications are blocked on this phone, so urgent notices will not arrive. Turn them on in the phone's Settings → Apps → Barakah (or Chrome) → Notifications. In a browser, the lock next to the address also lets you set \"Allow\".",
-      "needs-install": "On iPhone, first add the app to the Home Screen: Share, then Add to Home Screen. Open it from there and turn notifications on."
-    }
   },
   "remarks": {
     "title": "Remark",

@@ -14,7 +14,8 @@ import { Avatar } from '../../components/MemberPhoto';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { fmtClock, fmtDate, fmtPeriod, todayDhaka } from '../../lib/dates';
-import { arrearsOf, negClass, profitPercent, taka } from '../../lib/money';
+import { arrearsOf, negClass, payableOf, profitPercent, taka } from '../../lib/money';
+import { owingByMonth } from '../../lib/owing';
 import { charityBalance, fundSplit, shareValue } from '../../lib/nav';
 import { useTimeLeft } from '../../lib/countdown';
 import { advanceOf } from '../../lib/advance';
@@ -369,8 +370,9 @@ const HISTORY_MONTHS = 36;
 const YEARS_AHEAD = 2;
 
 /**
- * Everyone's standing for any month (the matrix is readable by every member), plus what each member
- * owes in total right now: overdue dues and unpaid fines (the hero card adds this month's open dues).
+ * Everyone's standing for any month (the matrix is readable by every member): what each member paid
+ * for that month, and below it what they still have to pay right now, month by month (owner request),
+ * the same money their own home card asks for, a levy still within its date included.
  */
 function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: boolean }) {
   const { t } = useTranslation();
@@ -405,14 +407,14 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
 
   // Months before the fund's first due are not offered.
   const first = matrix.data?.periods.find((p) => matrix.data?.members.some((m) => m.cells[p])) ?? current;
-  const owedById = new Map(members?.map((m) => [m.id, arrearsOf(m)]));
-  const rolesById = new Map(members?.map((m) => [m.id, m.roles]));
+  const byId = new Map(members?.map((m) => [m.id, m]));
   const rows = (matrix.data?.members ?? []).filter((m) => m.cells[period]);
   const paidCount = rows.filter((m) => {
     const s = m.cells[period]?.status;
     return s === 'paid' || s === 'paid_late';
   }).length;
-  const groupOwed = [...owedById.values()].reduce((a, b) => a + b, 0n);
+  const groupOwed = (members ?? []).reduce((a, m) => a + payableOf(m), 0n);
+  const groupLate = (members ?? []).reduce((a, m) => a + arrearsOf(m), 0n);
 
   const arrow = (d: string, label: string, to: string, disabled: boolean) => (
     <button
@@ -458,22 +460,51 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
             {rows.map((m, i) => {
               const cell = m.cells[period];
               const isMe = m.member_id === me?.member_id;
-              const owed = owedById.get(m.member_id);
+              const member = byId.get(m.member_id);
               const settled = cell?.status === 'paid' || cell?.status === 'paid_late';
+              const paid = BigInt(cell?.paid_paisa ?? '0') + BigInt(cell?.fine_paid_paisa ?? '0');
+              const months = owingByMonth(member?.owing ?? []);
+              const payable = member ? payableOf(member) : 0n;
               return (
-                <li key={m.member_id} className={`flex min-h-[58px] items-center gap-3 border-border px-4 py-2 ${i ? 'border-t' : ''} ${isMe ? 'bg-accent-soft' : ''}`}>
-                  <Avatar fileId={m.member_photo_file_id} fallback={m.member_name.trim().charAt(0)} className={`h-[34px] w-[34px] text-sm font-bold ${isMe ? 'bg-accent-fill text-on-accent' : AVATAR[i % AVATAR.length]}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className={`flex min-w-0 items-center gap-1.5 text-body ${isMe ? 'font-bold' : 'font-medium'}`}><span className="shrink-0 text-xs font-normal text-muted tabular-nums">{m.member_code}</span><span className="truncate">{m.member_name}</span><RoleBadges roles={rolesById.get(m.member_id)} /></div>
-                    {/* Under the name, so the months-ahead chip never cuts it short: what is owed comes first (owner). */}
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">
-                      {owed !== undefined && owed > 0n && <span className="text-xs font-semibold text-bad">{t('home.totalOwed', { amount: taka(owed) })}</span>}
-                      {cell?.status === 'partial' && <span className="text-xs font-semibold text-warn">{t('home.partPaid', { amount: taka(cell.paid_paisa) })}</span>}
-                      <AheadBadge months={m.ahead_months} />
+                <li key={m.member_id} className={`border-border px-4 py-2.5 ${i ? 'border-t' : ''} ${isMe ? 'bg-accent-soft' : ''}`}>
+                  <div className="flex items-center gap-3">
+                    <Avatar fileId={m.member_photo_file_id} fallback={m.member_name.trim().charAt(0)} className={`h-[34px] w-[34px] text-sm font-bold ${isMe ? 'bg-accent-fill text-on-accent' : AVATAR[i % AVATAR.length]}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className={`flex min-w-0 items-center gap-1.5 text-body ${isMe ? 'font-bold' : 'font-medium'}`}><span className="shrink-0 text-xs font-normal text-muted tabular-nums">{m.member_code}</span><span className="truncate">{m.member_name}</span><RoleBadges roles={member?.roles} /></div>
+                      {/* What went to the chosen month, whatever its state: an overdue month can be part paid. */}
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        <span className="text-xs text-muted tabular-nums">{paid > 0n ? t('home.partPaid', { amount: taka(paid) }) : t('home.paidNothing')}</span>
+                        <AheadBadge months={m.ahead_months} />
+                      </div>
                     </div>
+                    {/* The month's own state only: paid ahead is said once, by the chip under the name (ASSUMPTIONS 158). */}
+                    <StatusPill status={cell?.pending && !settled ? 'pending' : (cell?.status ?? 'unpaid')} />
                   </div>
-                  {/* The month's own state only: paid ahead is said once, by the chip under the name (ASSUMPTIONS 158). */}
-                  <StatusPill status={cell?.pending && !settled ? 'pending' : (cell?.status ?? 'unpaid')} />
+                  {payable > 0n && (
+                    <div className="ml-[46px] mt-1.5 rounded-md bg-[color-mix(in_srgb,var(--soft)_55%,var(--card))] px-3 py-2">
+                      <ul className="space-y-1">
+                        {months.map((o) => (
+                          <li key={o.period ?? 'none'} className="flex items-start justify-between gap-3 text-xs">
+                            <span className="min-w-0 text-ink2">
+                              {[o.period ? fmtPeriod(o.period) : t('home.otherFine'), o.parts.length === 1 && o.period ? t(`home.owingKind.${o.parts[0]!.kind}`) : ''].filter(Boolean).join(' · ')}
+                              {o.parts.length > 1 && <span className="block text-muted">{o.parts.map((p) => `${t(`home.owingKind.${p.kind}`)} ${taka(p.paisa)}`).join(' + ')}</span>}
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className={`block font-semibold tabular-nums ${o.late ? 'text-bad' : ''}`}>{taka(o.total)}</span>
+                              {!o.late && <span className="block text-muted">{t('home.owingInTime')}</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {/* One month says it all on its own line; several need their sum. */}
+                      {months.length !== 1 && (
+                        <p className={`flex items-baseline justify-between gap-3 text-sm font-bold ${months.length ? 'mt-1.5 border-t border-border pt-1.5' : ''}`}>
+                          <span>{t('home.stillToPay')}</span>
+                          <span className={`tabular-nums ${member && arrearsOf(member) > 0n ? 'text-bad' : ''}`}>{taka(payable)}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -481,7 +512,10 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
           {members && (
             <div className="flex items-center justify-between border-t border-border px-4 py-3 text-sm">
               <span className="text-muted">{t('home.groupOwed')}</span>
-              <span className={`font-bold ${groupOwed > 0n ? 'text-bad' : ''}`}><AnimatedTaka paisa={groupOwed} intro={intro} /></span>
+              <span className="text-right">
+                <span className={`block font-bold ${groupLate > 0n ? 'text-bad' : ''}`}><AnimatedTaka paisa={groupOwed} intro={intro} /></span>
+                {groupOwed > groupLate && <span className="block text-xs text-muted">{t('adminUi.members.openPart', { amount: taka(groupOwed - groupLate) })}</span>}
+              </span>
             </div>
           )}
         </>

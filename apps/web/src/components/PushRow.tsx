@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
+import { disablePush, enablePush, pushState, syncPush, type PushState } from '../lib/push';
 import { Chip, Switch } from './ui';
 
 const BELL = 'M6 16V11a6 6 0 1112 0v5l2 2H4l2-2z M10 21h4';
@@ -13,7 +13,8 @@ export function PushRow({ className = '' }: { className?: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void pushState().then(setState, () => setState('unsupported'));
+    // Sync first, so a browser that already allows notifications shows the switch on.
+    void syncPush().then(pushState).then(setState, () => setState('unsupported'));
   }, []);
 
   if (!state) return null;
@@ -30,7 +31,8 @@ export function PushRow({ className = '' }: { className?: string }) {
     }
   };
 
-  const canToggle = state === 'on' || state === 'off';
+  // Android may already allow the app while the page still reads "blocked": asking again re-reads it.
+  const canToggle = state === 'on' || state === 'off' || state === 'blocked';
   return (
     <div className={className}>
       <div className="flex min-h-11 items-center gap-3">

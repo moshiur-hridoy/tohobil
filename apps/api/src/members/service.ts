@@ -75,6 +75,8 @@ export async function listMembers(
             COALESCE(b.capital_paisa, 0) AS capital_paisa,
             COALESCE(du.outstanding_principal_paisa, 0) AS outstanding_principal_paisa,
             COALESCE(du.overdue_paisa, 0) AS overdue_paisa,
+            COALESCE(du.open_paisa, 0) AS open_paisa,
+            COALESCE(ow.items, '[]'::json) AS owing,
             COALESCE(du.overdue_count, 0)::int AS overdue_count,
             COALESCE(fi.outstanding_fines_paisa, 0) AS outstanding_fines_paisa,
             cur.status AS current_period_status,
@@ -92,13 +94,33 @@ export async function listMembers(
      LEFT JOIN LATERAL (
        SELECT SUM(GREATEST(outstanding_paisa, 0)) AS outstanding_principal_paisa,
               SUM(GREATEST(outstanding_paisa, 0)) FILTER (WHERE status = 'overdue') AS overdue_paisa,
-              COUNT(*) FILTER (WHERE status = 'overdue') AS overdue_count
+              COUNT(*) FILTER (WHERE status = 'overdue') AS overdue_count,
+              SUM(GREATEST(outstanding_paisa, 0)) FILTER (WHERE status IN ('unpaid','partial') AND period <= $2) AS open_paisa
        FROM v_due_status WHERE member_id = m.id
      ) du ON true
      LEFT JOIN LATERAL (
        SELECT SUM(GREATEST(outstanding_paisa, 0)) AS outstanding_fines_paisa
        FROM v_fine_status WHERE member_id = m.id
      ) fi ON true
+     -- The same money as overdue + open + fines, one line per month and kind, so a screen can say
+     -- which month it is and how much of it is a levy or a fine.
+     LEFT JOIN LATERAL (
+       SELECT json_agg(json_build_object('period', x.period, 'kind', x.kind, 'paisa', x.paisa::text, 'late', x.late)
+                       ORDER BY x.period NULLS LAST, x.kind) AS items
+       FROM (
+         SELECT period, CASE WHEN kind IN ('levy','special','entry') THEN kind ELSE 'monthly' END AS kind,
+                SUM(outstanding_paisa) AS paisa, bool_or(status = 'overdue') AS late
+         FROM v_due_status
+         WHERE member_id = m.id AND outstanding_paisa > 0
+           AND (status = 'overdue' OR (status IN ('unpaid','partial') AND period <= $2))
+         GROUP BY 1, 2
+         UNION ALL
+         SELECT d.period, 'fine', SUM(s.outstanding_paisa), true
+         FROM v_fine_status s LEFT JOIN dues d ON d.id = s.due_id
+         WHERE s.member_id = m.id AND s.outstanding_paisa > 0
+         GROUP BY d.period
+       ) x
+     ) ow ON true
      LEFT JOIN LATERAL (
        SELECT status FROM v_due_status
        WHERE member_id = m.id AND kind = 'monthly' AND period = $2
@@ -119,6 +141,9 @@ export async function listMembers(
       // past the due date and unpaid: what the member is behind on now (outstanding_principal also
       // counts dues generated ahead of time that are not due yet)
       overdue_paisa: paisaOut(row['overdue_paisa']),
+      // open now but not late: this month's dues, and a levy or special contribution still within its date
+      open_paisa: paisaOut(row['open_paisa']),
+      owing: row['owing'],
       outstanding_fines_paisa: paisaOut(row['outstanding_fines_paisa']),
       overdue_count: row['overdue_count'],
       current_period: today.slice(0, 7),

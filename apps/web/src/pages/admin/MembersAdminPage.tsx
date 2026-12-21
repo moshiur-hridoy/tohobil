@@ -22,7 +22,7 @@ import { fmtDate, fmtInstant, todayDhaka } from '../../lib/dates';
 import { formatCount, localDigits } from '../../lib/format';
 import { ClauseSelect, usePolicyClause } from '../../components/ClauseSelect';
 import { phoneForInput, phoneFromInput } from '../../lib/phone';
-import { arrearsOf, paisaToDecimal, parseAmountInput, taka } from '../../lib/money';
+import { arrearsOf, paisaToDecimal, parseAmountInput, payableOf, taka } from '../../lib/money';
 import type { ContactLogItem, MemberRow, MemberStatusEvent } from '../../lib/types';
 
 /** A server problem in Bengali (by its code); a check made on this screen keeps its own text. */
@@ -137,13 +137,14 @@ export function MembersAdminPage() {
                       <th className="border-b border-border px-2 py-2.5">{t('common.member')}</th>
                       <th className="hidden border-b border-border px-2 py-2.5 text-right md:table-cell">{t('membersPage.shares')}</th>
                       <th className="hidden border-b border-border px-2 py-2.5 text-right lg:table-cell">{t('membersPage.capital')}</th>
-                      <th className="border-b border-border px-2 py-2.5 text-right">{t('admin.members.due')}</th>
+                      <th className="border-b border-border px-2 py-2.5 text-right">{t('adminUi.members.payable')}</th>
                       <th className="hidden border-b border-border px-2 py-2.5 sm:table-cell">{t('adminUi.members.thisMonth')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((m) => {
                       const owes = arrearsOf(m);
+                      const payable = payableOf(m);
                       const isSel = selected?.id === m.id;
                       const gone = isGone(m);
                       const status = shownStatus(m);
@@ -167,7 +168,10 @@ export function MembersAdminPage() {
                           </td>
                           <td className="hidden border-b border-border px-2 py-2.5 text-right tabular-nums md:table-cell">{formatCount(m.shares)}</td>
                           <td className="hidden border-b border-border px-2 py-2.5 text-right tabular-nums lg:table-cell">{taka(m.capital_paisa)}</td>
-                          <td className={`border-b border-border px-2 py-2.5 text-right font-semibold tabular-nums ${owes > 0n ? 'text-bad' : 'text-muted'}`}>{gone && owes === 0n ? '—' : taka(owes)}</td>
+                          <td className={`border-b border-border px-2 py-2.5 text-right font-semibold tabular-nums ${owes > 0n ? 'text-bad' : payable > 0n ? '' : 'text-muted'}`}>
+                            {gone && payable === 0n ? '—' : taka(payable)}
+                            {payable > owes && <span className="block text-2xs font-normal text-muted">{t('adminUi.members.openPart', { amount: taka(payable - owes) })}</span>}
+                          </td>
                           <td className="hidden border-b border-border px-2 py-2.5 sm:table-cell">
                             {gone ? <span className="text-muted">—</span> : m.under_verification ? <StatusPill status="pending" /> : m.current_period_status ? <StatusPill status={m.current_period_status} /> : <span className="text-muted">—</span>}
                           </td>
@@ -218,6 +222,7 @@ function MemberPanel({ member: m, totalShares, loading, isCashier, onAction }: {
   if (loading) return <Card className="p-5"><Skeleton className="h-64 w-full" /></Card>;
   if (!m) return <Card className="p-5"><EmptyCard text={t('adminUi.members.pick')} icon={ICONS.user} /></Card>;
   const owes = arrearsOf(m);
+  const payable = payableOf(m);
   const mine = (register.data?.items ?? []).filter((r) => r.member_id === m.id);
   const percent = totalShares > 0 ? Math.round((m.shares * 1000) / totalShares) / 10 : 0;
   const leaving = isLeaving(m);
@@ -296,8 +301,9 @@ function MemberPanel({ member: m, totalShares, loading, isCashier, onAction }: {
           <p className="font-bold tabular-nums">{taka(m.capital_paisa)}</p>
         </div>
         <div className={`rounded-md px-3 py-2.5 ${owes > 0n ? 'bg-bad-bg' : 'bg-soft'}`}>
-          <p className="text-xs text-muted">{t('admin.members.due')}</p>
-          <p className={`font-bold tabular-nums ${owes > 0n ? 'text-bad' : ''}`}>{taka(owes)}</p>
+          <p className="text-xs text-muted">{t('adminUi.members.payable')}</p>
+          <p className={`font-bold tabular-nums ${owes > 0n ? 'text-bad' : ''}`}>{taka(payable)}</p>
+          {payable > owes && <p className="text-xs text-muted">{t('adminUi.members.openPart', { amount: taka(payable - owes) })}</p>}
         </div>
       </div>
 

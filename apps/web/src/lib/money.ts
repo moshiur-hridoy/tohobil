@@ -35,6 +35,13 @@ export function paisaToDecimal(paisa: string | bigint): string {
 export const arrearsOf = (m: { overdue_paisa: string; outstanding_fines_paisa: string }): bigint =>
   BigInt(m.overdue_paisa) + BigInt(m.outstanding_fines_paisa);
 
+/**
+ * What a member has to pay now, the figure on their own home card: arrears plus what is open but
+ * still within its date. `open_paisa` is missing from answers saved before it existed.
+ */
+export const payableOf = (m: { overdue_paisa: string; outstanding_fines_paisa: string; open_paisa?: string }): bigint =>
+  arrearsOf(m) + BigInt(m.open_paisa ?? '0');
+
 /** Profit as a share of the money put in, one decimal, from bigint paisa ("১.৯%"). Unsigned: the caller shows + or -. */
 export function profitPercent(profit: bigint, invested: bigint): string | null {
   if (invested <= 0n) return null;

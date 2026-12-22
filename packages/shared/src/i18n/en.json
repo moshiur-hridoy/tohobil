@@ -784,6 +784,12 @@
     "signingInAs": "Signing in as member {{ref}}",
     "change": "Change"
   },
+  "androidApp": {
+    "download": "Download Android app",
+    "downloading": "Downloading…",
+    "installHint": "Open the downloaded file on your Android phone to install.",
+    "downloadFailed": "Could not download the app. Please try again."
+  },
   "push": {
     "title": "Phone notifications",
     "turnOn": "Turn on notifications",

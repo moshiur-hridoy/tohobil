@@ -1,3 +1,4 @@
+import { open, stat } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type pg from 'pg';
@@ -14,6 +15,7 @@ import {
 import type { Guards } from '../auth/guards';
 import { requireAuth } from '../auth/guards';
 import { AppError, forbidden, notFound } from '../lib/errors';
+import { inTransaction } from '../lib/tx';
 import * as repo from '../notifications/repo';
 import { listInbox, openAllNotifications, openNotification, type InboxDeps } from '../notifications/inbox';
 import { listAdminNotifications, listUnreachableByPush, type AdminDeps } from '../notifications/admin';
@@ -27,6 +29,8 @@ export interface NotificationRouteDeps {
   pool: pg.Pool;
   clock: Clock;
   appVersionDefaults: { min: string; latest: string; download_url: string };
+  androidApkPath?: string | undefined;
+  androidPushConfigured: boolean;
   pushSender: PushSender;
   smsProvider: SmsProvider;
   /** The VAPID public key the browser needs to subscribe; null when browser push is off. */
@@ -53,9 +57,30 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
       };
     });
 
-    // The key a browser needs to subscribe for push (it is public by design).
+    app.get('/app/android', { preValidation: authenticate }, async () => {
+      const file = deps.androidApkPath ? await stat(deps.androidApkPath).catch(() => null) : null;
+      return { available: !!file?.isFile() && file.size > 0 };
+    });
+
+    app.get('/app/android/download', { preValidation: authenticate }, async (_req, reply) => {
+      const file = deps.androidApkPath ? await open(deps.androidApkPath, 'r').catch(() => null) : null;
+      if (!file) throw notFound('app.apk_unavailable', 'Android app unavailable');
+      const info = await file.stat().catch(() => null);
+      if (!info?.isFile() || !info.size) {
+        await file.close();
+        throw notFound('app.apk_unavailable', 'Android app unavailable');
+      }
+      return reply
+        .type('application/vnd.android.package-archive')
+        .header('Content-Disposition', 'attachment; filename="barakah.apk"')
+        .header('Content-Length', info.size)
+        .send(file.createReadStream());
+    });
+
+    // Tell this device which push transport is available.
     app.get('/push/public-key', { preValidation: authenticate }, async () => ({
       key: deps.vapidPublicKey ?? null,
+      android_configured: deps.androidPushConfigured,
     }));
 
     // Register or update an FCM token, a browser push subscription, or the push preference of this device.
@@ -67,6 +92,25 @@ export function notificationRoutes(deps: NotificationRouteDeps, guards: Guards) 
         const body = req.body as DeviceRegister;
         // A browser subscription is kept as its JSON text in the same column (a token starting with `{`).
         const token = body.web_push ? JSON.stringify(body.web_push) : (body.fcm_token ?? null);
+        if (!body.web_push && body.fcm_token) {
+          await inTransaction(deps.pool, async (client) => {
+            // Serialize registrations for the same Android app instance across account switches.
+            await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [token]);
+            const updated = await client.query(
+              `UPDATE devices
+               SET fcm_token = $2, push_enabled = COALESCE($3, push_enabled)
+               WHERE id = $1 AND revoked_at IS NULL`,
+              [user.device_id, token, body.push_enabled ?? null],
+            );
+            if (updated.rowCount) {
+              await client.query(
+                'UPDATE devices SET fcm_token = NULL WHERE fcm_token = $1 AND id <> $2',
+                [token, user.device_id],
+              );
+            }
+          });
+          return reply.status(204).send();
+        }
         await deps.pool.query(
           `UPDATE devices
            SET fcm_token = COALESCE($2, fcm_token),

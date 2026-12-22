@@ -27,6 +27,7 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     APP_VERSION: z.string().default('0.1.0'),
+    ANDROID_APK_PATH: z.string().optional(),
     APK_DOWNLOAD_URL: z.string().url().default('http://localhost:5173/app-release.apk'),
     APP_MIN_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('0.1.0'),
     APP_LATEST_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('0.1.0'),

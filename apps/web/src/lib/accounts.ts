@@ -1,3 +1,4 @@
+import { readSessionValue, writeSessionValue } from './sessionStorage';
 import { useMemo, useSyncExternalStore } from 'react';
 import { disableAppLock, isAppLockOn, useAppLockOn } from './appLock';
 
@@ -24,13 +25,7 @@ const KEY = 'barakah.accounts';
 const MAX_ACCOUNTS = 6;
 const EVENT = 'barakah:accounts';
 
-const rawRead = (): string => {
-  try {
-    return localStorage.getItem(KEY) ?? '[]';
-  } catch {
-    return '[]';
-  }
-};
+const rawRead = (): string => readSessionValue(KEY) ?? '[]';
 
 function parse(raw: string): SavedAccount[] {
   try {
@@ -57,11 +52,7 @@ function parse(raw: string): SavedAccount[] {
 const withLock = (list: SavedAccount[]): SavedAccount[] => (isAppLockOn() ? list : list.map((a) => ({ ...a, refresh_token: null })));
 
 function save(list: SavedAccount[]): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX_ACCOUNTS)));
-  } catch {
-    // blocked storage: switching simply is not offered
-  }
+  void writeSessionValue(KEY, JSON.stringify(list.slice(-MAX_ACCOUNTS)));
   window.dispatchEvent(new Event(EVENT));
 }
 

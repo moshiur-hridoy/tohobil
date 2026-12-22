@@ -102,6 +102,7 @@ export async function buildApp({
   };
 
   const vapid = vapidFromEnv(env);
+  const androidPushConfigured = existsSync(env.FCM_SERVICE_ACCOUNT_JSON_PATH);
   const pushSender =
     pushSenderOpt ??
     createPushSender({ fcmFile: env.FCM_SERVICE_ACCOUNT_JSON_PATH, vapid, log: log as unknown as Logger });
@@ -270,7 +271,16 @@ export async function buildApp({
     await app.register(objectionRoutes(deps, guards), { prefix: '/api/v1' });
     await app.register(
       notificationRoutes(
-        { pool: deps.pool, clock: deps.clock, appVersionDefaults, pushSender, smsProvider, vapidPublicKey: vapid?.publicKey ?? null },
+        {
+          pool: deps.pool,
+          clock: deps.clock,
+          appVersionDefaults,
+          androidApkPath: env.ANDROID_APK_PATH,
+          androidPushConfigured,
+          pushSender,
+          smsProvider,
+          vapidPublicKey: vapid?.publicKey ?? null,
+        },
         guards,
       ),
       { prefix: '/api/v1' },

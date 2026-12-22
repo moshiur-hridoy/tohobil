@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
@@ -80,11 +83,17 @@ describe('a signed-in member', () => {
   let db: TestDb | null;
   let signedIn: FastifyInstance;
   let token: string;
+  let releaseDir: string;
 
   beforeAll(async () => {
     db = await createTestDb();
     if (!db) return;
-    signedIn = await buildApp({ env: testEnv, db: db.app, clock: systemClock });
+    releaseDir = await mkdtemp(join(tmpdir(), 'barakah-release-'));
+    signedIn = await buildApp({
+      env: { ...testEnv, ANDROID_APK_PATH: join(releaseDir, 'barakah.apk') },
+      db: db.app,
+      clock: systemClock,
+    });
     // A list with no maximum, which no member route has: it exercises the cap on the reply itself.
     signedIn.post('/test/unbounded-list', { schema: { body: z.object({ items: z.array(z.string()) }) } }, () => ({}));
     const fund = await seedFund(db.admin);
@@ -93,6 +102,7 @@ describe('a signed-in member', () => {
 
   afterAll(async () => {
     await signedIn?.close();
+    if (releaseDir) await rm(releaseDir, { recursive: true, force: true });
     await db?.close();
   });
 
@@ -103,6 +113,24 @@ describe('a signed-in member', () => {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       payload,
     });
+
+  it('streams the Android release only with a valid session', async (ctx) => {
+    if (!db) return ctx.skip();
+    const url = '/api/v1/app/android/download';
+    const headers = { authorization: `Bearer ${token}` };
+
+    expect((await signedIn.inject({ url, headers })).statusCode).toBe(404);
+    const contents = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+    await writeFile(join(releaseDir, 'barakah.apk'), contents);
+
+    expect((await signedIn.inject({ url })).statusCode).toBe(401);
+    expect((await signedIn.inject({ url: '/api/v1/app/android', headers })).json()).toEqual({ available: true });
+    const result = await signedIn.inject({ url, headers });
+    expect(result.statusCode).toBe(200);
+    expect(result.headers['content-disposition']).toBe('attachment; filename="barakah.apk"');
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.rawPayload).toEqual(contents);
+  });
 
   it('gets a short list of faults back, however many the body holds', async (ctx) => {
     if (!db) return ctx.skip();

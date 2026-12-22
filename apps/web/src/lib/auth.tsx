@@ -1,3 +1,6 @@
+import { readSessionValue as read, writeSessionValue as write } from './sessionStorage';
+import { isAndroidApp } from './android';
+import { disableAndroidPush } from './androidPush';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { FeatureKey } from '@barakah/shared';
 import type { ReactNode } from 'react';
@@ -31,9 +34,8 @@ interface Session {
 }
 
 /**
- * Persistent identity of this install. The refresh token lives in localStorage for the PWA; the
- * Android build moves it to secure storage (Phase 2). Clearing browser data means asking the
- * cashier for a new activation code (spec 19.1).
+ * Persistent identity of this install. The Android shell stores these values using Android Keystore.
+ * The browser keeps its session in localStorage.
  */
 const KEYS = {
   device: 'barakah.device_id',
@@ -42,30 +44,13 @@ const KEYS = {
   ref: 'barakah.member_ref',
 } as const;
 
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function write(key: string, value: string | null): void {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Private mode: the session simply will not survive a reload.
-  }
-}
-
-setCacheOwner(read(KEYS.device));
 let sessionVersion = 0;
 
 function installId(): string {
   let id = read(KEYS.install);
   if (!id) {
     id = uuid();
-    write(KEYS.install, id);
+    void write(KEYS.install, id);
   }
   return id;
 }
@@ -135,19 +120,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     adopt(profile);
   }, [adopt]);
 
-  const applySession = useCallback((s: Session) => {
+  const applySession = useCallback(async (s: Session) => {
     setCacheOwner(s.device_id);
     setAccessToken(s.access_token);
-    write(KEYS.refresh, s.refresh_token);
-    write(KEYS.device, s.device_id);
+    const refresh = write(KEYS.refresh, s.refresh_token);
+    const device = write(KEYS.device, s.device_id);
     setDeviceId(s.device_id);
+    await Promise.all([refresh, device]);
   }, []);
 
   const clearSession = useCallback(() => {
     sessionVersion++;
     setCacheOwner(null);
     setAccessToken(null);
-    write(KEYS.refresh, null);
+    void write(KEYS.refresh, null);
     setMe(null);
     setStatus('anonymous');
     // Nothing of this member stays behind for whoever uses the device next.
@@ -175,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: { refresh_token, device_id },
         });
         if (refresh_token !== read(KEYS.refresh)) return 'rejected';
-        applySession(session);
+        await applySession(session);
         return 'ok';
       } catch (err) {
         // A rate limit, a server error or no network says nothing about the token: keep it, or a
@@ -203,6 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Boot: resume the session from the stored refresh token, if any. Transient failures are retried
   // a few times; if the server still cannot be reached the member sees a retry screen, not a logout.
   useEffect(() => {
+    setCacheOwner(read(KEYS.device));
     setRefresher(refreshSession);
     const version = sessionVersion;
     let cancelled = false;
@@ -303,6 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setAside = useCallback(async () => {
     if (status !== 'authenticated' || !me) return;
     await inflightRefresh?.catch(() => undefined);
+    if (isAndroidApp()) await disableAndroidPush().catch(() => undefined);
     const refresh_token = read(KEYS.refresh);
     const device_id = read(KEYS.device);
     if (refresh_token && device_id && canPark(me.roles) && isAppLockOn()) {
@@ -324,8 +312,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await clearSaved();
       if (!target?.refresh_token) {
         // No session to resume: the PIN screen opens on this ID.
-        write(KEYS.ref, ref);
-        write(KEYS.device, target?.device_id ?? null);
+        void write(KEYS.ref, ref);
+        void write(KEYS.device, target?.device_id ?? null);
         setMemberRef(ref);
         setDeviceId(target?.device_id ?? null);
         clearSession();
@@ -333,9 +321,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const entry = takeAccount(ref);
       if (!entry?.refresh_token || !entry.device_id) return 'needs-pin';
-      write(KEYS.ref, ref);
-      write(KEYS.device, entry.device_id);
-      write(KEYS.refresh, entry.refresh_token);
+      void write(KEYS.ref, ref);
+      void write(KEYS.device, entry.device_id);
+      void write(KEYS.refresh, entry.refresh_token);
       setCacheOwner(entry.device_id);
       setAccessToken(null);
       setMemberRef(ref);
@@ -350,7 +338,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // The server could not be reached: keep the session parked so nothing is lost.
         const token = read(KEYS.refresh);
         if (token) parkAccount({ ref, name: entry.name, device_id: entry.device_id, refresh_token: token });
-        write(KEYS.refresh, null);
+        void write(KEYS.refresh, null);
         clearSession();
         throw err;
       }
@@ -360,8 +348,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const addAccount = useCallback(async () => {
     await setAside();
-    write(KEYS.ref, null);
-    write(KEYS.device, null);
+    void write(KEYS.ref, null);
+    void write(KEYS.device, null);
     setMemberRef(null);
     setDeviceId(null);
     clearSession();
@@ -384,17 +372,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             code,
             pin,
             device: {
-              label: deviceLabel(navigator.userAgent),
-              platform: 'web',
+              label: isAndroidApp() ? undefined : deviceLabel(navigator.userAgent),
+              platform: isAndroidApp() ? 'android' : 'web',
               install_id: installId(),
             },
           },
         });
-        applySession(session);
+        await applySession(session);
         sessionVersion++;
         queryClient.clear();
         await clearSaved();
-        write(KEYS.ref, member_ref.trim().toUpperCase());
+        void write(KEYS.ref, member_ref.trim().toUpperCase());
         setMemberRef(member_ref.trim().toUpperCase());
         await loadMe();
       },
@@ -405,7 +393,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // (an ID saved on this phone brings its own device with it)
         const known = savedAccounts().find((a) => a.ref === member_ref);
         const device_id = member_ref === read(KEYS.ref) ? read(KEYS.device) : (known?.device_id ?? null);
-        applySession(
+        await applySession(
           await api<Session>('/auth/login', {
             method: 'POST',
             auth: false,
@@ -414,8 +402,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               pin,
               ...(device_id ? { device_id } : {}),
               device: {
-                label: deviceLabel(navigator.userAgent),
-                platform: 'web',
+                label: isAndroidApp() ? undefined : deviceLabel(navigator.userAgent),
+                platform: isAndroidApp() ? 'android' : 'web',
                 install_id: installId(),
               },
             },
@@ -424,7 +412,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionVersion++;
         queryClient.clear();
         await clearSaved();
-        write(KEYS.ref, member_ref);
+        void write(KEYS.ref, member_ref);
         setMemberRef(member_ref);
         await loadMe();
       },
@@ -433,8 +421,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearSession();
       },
       forgetDevice() {
-        write(KEYS.device, null);
-        write(KEYS.ref, null);
+        void write(KEYS.device, null);
+        void write(KEYS.ref, null);
         setDeviceId(null);
         setMemberRef(null);
         clearSession();

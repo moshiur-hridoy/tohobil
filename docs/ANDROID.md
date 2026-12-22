@@ -1,66 +1,66 @@
 # Android release
 
-## What members install today: the PWABuilder APK
+Members can use the PWA or the earlier PWABuilder APK while the Capacitor build is being set up. The earlier APK (package `space.moshiur.app.twa`) remains available at its existing GitHub link. The Capacitor package is `app.barakah.fund`, so Android installs it separately.
 
-The APK given to members was made with pwabuilder.com from `https://app.moshiur.space` (a Trusted Web Activity, package `space.moshiur.app.twa`). It is only a shell around the live site, so every deploy updates it; a new APK is needed only if the domain, name or icon changes.
-
-- Download link for members: `https://github.com/moshiur-hridoy/tohobil/raw/apk/barakah.apk` (the `apk` branch holds only that file; `*.apk` is git-ignored on main).
-- `apps/web/public/.well-known/assetlinks.json` carries the APK's signing fingerprint. With it the APK opens full screen; without it Android shows an address bar. A new APK signed with a different key needs its fingerprint added there.
-- Bar colours: the top status bar follows the page (`<meta name="theme-color">`, kept in step with the light/dark theme by `syncStatusBar()` in `apps/web/src/lib/theme.ts`). The bottom navigation bar colour is fixed inside the APK when PWABuilder builds it. The first APK used the old lime manifest colour `#aff900` for both. For the next APK, in PWABuilder's Android options set "Status bar color" and "Splash screen background color" to `#f6f8f7`, "Navigation bar color" to `#ffffff` (the bottom menu's colour) and "Navigation bar color (dark)" to `#131a16`, and sign it with the **same** key (choose "Use mine" and upload the existing keystore), so members install it over the old one.
-- The signing key from the PWABuilder zip stays outside the repo, backed up with the recovery kit. Losing it means members must uninstall and install a new APK.
-
-The Capacitor build below is the later route (Play Store).
-
-The Android app is a Capacitor shell that loads the production URL (`CAPACITOR_SERVER_URL`), so UI changes ship without a new APK. Package id: `app.barakah.fund`.
+The Android shell opens the same HTTPS site as the PWA, as specified in Doc.md section 8. The WebView loads the current React UI when it starts, and only the browser registers the PWA service worker. Members already using the app finish the current session with the loaded UI. Capacitor documents remote `server.url` as a development setting. This build uses it for the self-distributed app with a fixed trusted origin and no external-navigation allowlist. Review that choice before using an app store.
 
 ## One-time setup
 
-```bash
-pnpm install
-pnpm --filter @barakah/web build
-pnpm --filter @barakah/web exec cap add android   # creates apps/web/android/ (commit it)
-```
+1. Install JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`.
+2. In [Firebase Console](https://console.firebase.google.com/), open or create the project owned by the fund. Go to **Project settings → General → Your apps → Add app → Android**. Enter `app.barakah.fund` and download `google-services.json`. Keep the file outside the repository and set `ANDROID_FIREBASE_CONFIG` to its path for the build. The release script copies it into the ignored Android app directory.
+3. For **server-side delivery**, go to **Project settings → Service accounts → Generate new private key** in the same Firebase project. Treat this second JSON file as a server secret. For the default ZimaOS setup, install it using the steps below. On another deployment, mount it read-only and set `FCM_SERVICE_ACCOUNT_JSON_PATH` to its path inside the API container. Never include the service-account file in an APK or publish it.
+4. Make a release keystore once if this package has never been signed for members. Back up the keystore and passwords as described in [RECOVERY-KIT.md](RECOVERY-KIT.md). Give the key and keystore the same password if using the command below with the default PKCS12 format.
 
-Requirements: JDK 21 and the Android SDK (Capacitor 8). The native project is committed so release builds are reproducible; its build output, `local.properties` and signing material are git-ignored.
-
-## Signing
-
-Create the release keystore once, store it outside the repo, and back it up as described in `RECOVERY-KIT.md` (losing it means no more updates under this package id):
-
-```bash
-keytool -genkeypair -v -keystore barakah-release.jks -alias barakah-release -keyalg RSA -keysize 4096 -validity 36500
-```
-
-In `apps/web/android/app/build.gradle`, inside `android { ... }`, read the signing values from Gradle properties (`pnpm android:release` passes them from the environment):
-
-```groovy
-signingConfigs {
-    release {
-        if (project.hasProperty('BARAKAH_KEYSTORE_PATH')) {
-            storeFile file(BARAKAH_KEYSTORE_PATH)
-            storePassword BARAKAH_KEYSTORE_PASSWORD
-            keyAlias BARAKAH_KEY_ALIAS
-            keyPassword BARAKAH_KEY_PASSWORD
-        }
-    }
-}
-buildTypes {
-    release {
-        signingConfig signingConfigs.release
-        minifyEnabled false
-    }
-}
+```sh
+keytool -genkeypair -keystore "$HOME/barakah-release.jks" -alias barakah-release -keyalg RSA -keysize 4096 -validity 36500
 ```
 
 ## Build
 
-```bash
-export ANDROID_KEYSTORE_PATH=/secure/barakah-release.jks
-export ANDROID_KEYSTORE_PASSWORD=...  ANDROID_KEY_ALIAS=barakah-release  ANDROID_KEY_PASSWORD=...
-export CAPACITOR_SERVER_URL=https://fund.example
+Set the signing passwords in the environment using the password manager or shell prompts. Both password variables are required.
+
+On the owner’s Mac, the first Capacitor release key is in the ignored `private/android-release/barakah-release.jks` file. Its password is in the login Keychain as `Barakah Fund Android release signing` (service `app.barakah.fund.android-signing`). To use that key for another release from this checkout, run:
+
+```sh
+export ANDROID_KEYSTORE_PATH="$PWD/private/android-release/barakah-release.jks"
+export ANDROID_KEYSTORE_PASSWORD="$(security find-generic-password -w -s app.barakah.fund.android-signing -a "$USER")"
+export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+```
+
+```sh
+export ANDROID_KEYSTORE_PATH="${ANDROID_KEYSTORE_PATH:-$HOME/barakah-release.jks}"
+export ANDROID_KEY_ALIAS=barakah-release
+export ANDROID_FIREBASE_CONFIG="$HOME/Downloads/google-services.json"
+export ANDROID_VERSION_CODE=1
+export CAPACITOR_SERVER_URL=https://app.moshiur.space
 pnpm android:release
 ```
 
-Artefacts: `apps/web/android/app/build/outputs/{apk,bundle}/release/`.
+The APK is written to `apps/web/android/app/build/outputs/apk/release/app-release.apk`. The AAB is under `apps/web/android/app/build/outputs/bundle/release/`. Increase `ANDROID_VERSION_CODE` for each new binary. Keep the same app ID and release keystore for subsequent APKs so members can install them over the previous version.
 
-> Status: the release script and this procedure have **not** been exercised in Phase 0 (no Android SDK available during the audit). Run it once and fix any Gradle-version differences before relying on it. Phase 2 owns the push, battery-optimisation onboarding and in-app update banner.
+## Publish to signed-in members
+
+Both production Compose files mount `/DATA/AppData/barakah/android` on the server as `/run/barakah-android` in the API container, read-only. Use `ANDROID_RELEASE_DIR` in Portainer if that directory lives elsewhere. Keep the directory outside publicly shared folders.
+
+Transfer the signed APK and server credential to a private location on ZimaOS. In the server terminal, run these commands from the directory holding those two files, with the Firebase server JSON named `service-account.json` and the signed APK named `barakah.apk`. The production API runs as UID 1000.
+
+```sh
+sudo install -d -o 1000 -g 1000 -m 0700 /DATA/AppData/barakah/android
+sudo install -o 1000 -g 1000 -m 0600 service-account.json /DATA/AppData/barakah/android/service-account.json.new
+sudo mv /DATA/AppData/barakah/android/service-account.json.new /DATA/AppData/barakah/android/service-account.json
+sudo install -o 1000 -g 1000 -m 0644 barakah.apk /DATA/AppData/barakah/android/barakah.apk.new
+sudo mv /DATA/AppData/barakah/android/barakah.apk.new /DATA/AppData/barakah/android/barakah.apk
+```
+
+Apply the updated [Portainer stack](../infra/docker-compose.portainer.yml) with the release tag containing the Android changes. If the stack already overrides `FCM_SERVICE_ACCOUNT_JSON_PATH`, set it to `/run/barakah-android/service-account.json` when using this mount. Recreate the API container after replacing the Firebase credential so it starts with the new key. If scheduled jobs are off, set `SEND_NOTIFICATIONS=on` to deliver queued notices.
+
+The **Download Android app** row appears in the authenticated member menu once the APK is present. The API checks the session on every download. For a deployment without these Compose files, point `ANDROID_APK_PATH` to a readable APK outside the static web directory.
+
+The member downloads the APK in their Android browser, opens it and follows Android's install prompt. Future web deploys supply the new UI on the next full app launch. A native change still requires a signed APK release.
+
+## Check before sharing
+
+- Confirm a signed-out request to `/api/v1/app/android/download` returns 401. Sign in to a staging or local account and download through the member menu.
+- Install the signed APK on a test Android phone with Google Play services. Sign in, then switch on phone notifications in the menu and accept the Android permission prompt.
+- Send a test notice using a staging Firebase project and server. Check foreground and background delivery, then tap the notification and check that the inbox opens and the notice is marked read.
+- Stage a visible web-only change and open the app again to confirm it displays the new UI with the same APK.

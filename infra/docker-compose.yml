@@ -73,7 +73,8 @@ services:
       FILES_DIR: /data/files
       ARCHIVES_DIR: /data/archives
       STATUS_DIR: /data/status
-      FCM_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/fcm_service_account
+      ANDROID_APK_PATH: /run/barakah-android/barakah.apk
+      FCM_SERVICE_ACCOUNT_JSON_PATH: ${FCM_SERVICE_ACCOUNT_JSON_PATH:-/run/barakah-android/service-account.json}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
@@ -98,6 +99,8 @@ services:
       - files:/data/files
       - archives:/data/archives
       - backupstatus:/data/status:ro
+      # Android APK and FCM credential. Only the API container can read this mount.
+      - ${ANDROID_RELEASE_DIR:-/DATA/AppData/barakah/android}:/run/barakah-android:ro
       # The legacy sheet CSVs for the one-off import (docs/DEPLOY-PORTAINER.md section 7); read-only.
       - ${IMPORT_DIR:-/DATA/AppData/barakah/import}:/import:ro
     depends_on:

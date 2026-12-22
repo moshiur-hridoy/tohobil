@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">বারাকাহ ফান্ড</string>
+    <string name="title_activity_main">বারাকাহ ফান্ড</string>
+    <string name="package_name">app.barakah.fund</string>
+    <string name="custom_url_scheme">app.barakah.fund</string>
+    <string name="notice_channel">ফান্ডের নোটিস</string>
+</resources>

@@ -47,6 +47,8 @@ import { AdminSettlementsPage } from './pages/admin/AdminSettlementsPage';
 import { AdminNotificationsPage } from './pages/admin/AdminNotificationsPage';
 import { ChangePinPage } from './pages/member/ChangePinPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { isAndroidApp } from './lib/android';
+import { AndroidNoticeActions } from './components/AndroidNoticeActions';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { WhatsNewBanner } from './components/WhatsNewBanner';
 import { PinStepUpPrompt } from './components/PinStepUpPrompt';
@@ -146,7 +148,7 @@ export function App() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <UpdatePrompt />
+      {isAndroidApp() ? <AndroidNoticeActions /> : <UpdatePrompt />}
       <WhatsNewBanner />
       <StepUpPrompt />
       <PinStepUpPrompt />

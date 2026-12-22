@@ -204,7 +204,7 @@ export async function sendQueuedNotifications(deps: NotificationDeps, batchSize 
     for (const groups of pushByMember.values()) {
       for (const group of groups) {
         const tokens = group.tokens.map((t) => t.token);
-        const results = await deps.pushSender.send(tokens, group.title, group.body);
+        const results = await deps.pushSender.send(tokens, group.title, group.body, { notification_id: group.rowId });
         let anyOk = false;
         for (let i = 0; i < results.length; i++) {
           const r = results[i]!;

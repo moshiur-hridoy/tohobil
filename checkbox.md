@@ -83,7 +83,9 @@ Legend: `[x]` done, `[ ]` to do.
 - [x] Cashier "not reachable by push" list; `GET /notifications/admin`; `POST /notifications/nudge` (1 per member per 6 h)
 - [x] Admin notifications page (web UI)
 - [ ] PWA update behaviour verified (prompt, old caches cleared)
-- [ ] (optional, later; members use the installable web app meanwhile) Capacitor Android build, secure storage for refresh token and install id, push permission rationale, deep links
+- [x] Capacitor Android debug build, member-only APK download, secure storage for refresh token and install ID, and native notice handling
+- [x] Build and verify the first signed Capacitor APK and AAB with the fund's Firebase Android configuration.
+- [ ] Install the Firebase server credential, publish the signed APK to the member menu, and verify FCM delivery on a phone.
 - [ ] (optional, later, Android only) Onboarding screens (battery optimisation, autostart by brand), repeat after 3 days
 - [x] `GET /app/version`
   - [ ] In-app update banner

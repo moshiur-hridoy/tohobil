@@ -14,6 +14,7 @@ import { localDigits } from '../../lib/format';
 import { setPrivate, usePrivacy } from '../../lib/privacy';
 import { LookPicker } from '../../components/LookPicker';
 import { currentTheme, setTheme, type Theme } from '../../lib/theme';
+import { isAndroidApp } from '../../lib/android';
 import { PushRow } from '../../components/PushRow';
 import { AppLockRow } from '../../components/AppLockRow';
 import { AccountSwitcher } from '../../components/AccountSwitcher';
@@ -175,6 +176,7 @@ export function MenuPage() {
       </Section>
 
       <div className={GROUP + ' mt-3'}>
+        {!isAndroidApp() && <AndroidDownloadRow />}
         <LinkRow to="/menu/whats-new" icon={ICONS.sparkle} label={t('whatsNew.title')} value={t('whatsNew.version', { version: localDigits(APP_VERSION) })} />
       </div>
 
@@ -246,6 +248,41 @@ function PdfRow({ label, hint, disabled, onClick }: { label: string; hint: strin
         <Icon d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" size={20} />
       </span>
     </button>
+  );
+}
+
+function AndroidDownloadRow() {
+  const { t } = useTranslation();
+  const release = useQuery({
+    queryKey: ['android-apk'],
+    queryFn: () => api<{ available: boolean }>('/app/android'),
+  });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!release.data?.available) return null;
+
+  async function download() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await downloadFile('/app/android/download', 'barakah.apk');
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <PdfRow
+        label={t('androidApp.download')}
+        hint={t(busy ? 'androidApp.downloading' : 'androidApp.installHint')}
+        disabled={busy}
+        onClick={() => void download()}
+      />
+      {failed && <p role="alert" className="px-4 pb-3 text-sm text-bad">{t('androidApp.downloadFailed')}</p>}
+    </div>
   );
 }
 

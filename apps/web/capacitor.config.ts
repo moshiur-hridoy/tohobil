@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'app.barakah.fund',
   appName: 'Barakah Fund',
   webDir: 'dist',
+  // The native bridge carries session values. Keep plugin arguments out of Android logs.
+  loggingBehavior: 'none',
   server: {
     // In production this points at the server URL so UI updates apply without a new APK.
     // Read from the environment at build time.
@@ -13,6 +15,7 @@ const config: CapacitorConfig = {
     errorPath: 'offline.html',
   },
   plugins: {
+    SystemBars: { insetsHandling: 'native' },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },

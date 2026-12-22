@@ -12,6 +12,7 @@ import { App } from './App';
 import { usePrivacy } from './lib/privacy';
 import { usePrivacyBlur } from './lib/privacyBlur';
 import { pruneSaved } from './lib/offline';
+import { loadAndroidSessionStorage } from './lib/sessionStorage';
 import { AuthProvider } from './lib/auth';
 import { DemoBanner, IS_DEMO } from './demo/DemoUi';
 import { hideSplash } from './lib/splash';
@@ -43,20 +44,24 @@ function PrivateApp() {
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-ReactDOM.createRoot(root).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <I18nextProvider i18n={i18n}>
-        <BrowserRouter>
-          <AuthProvider>
-            <PrivateApp />
-            {IS_DEMO && <DemoBanner />}
-          </AuthProvider>
-        </BrowserRouter>
-      </I18nextProvider>
-    </QueryClientProvider>
-  </React.StrictMode>,
-);
+async function start(container: HTMLElement) {
+  await loadAndroidSessionStorage().catch((error: unknown) => console.error('Android session storage read failed', error));
+  ReactDOM.createRoot(container).render(
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <BrowserRouter>
+            <AuthProvider>
+              <PrivateApp />
+              {IS_DEMO && <DemoBanner />}
+            </AuthProvider>
+          </BrowserRouter>
+        </I18nextProvider>
+      </QueryClientProvider>
+    </React.StrictMode>,
+  );
 
-watchStatusBar();
-hideSplash();
+  watchStatusBar();
+  hideSplash();
+}
+void start(root);

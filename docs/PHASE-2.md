@@ -64,3 +64,7 @@ The scheduler starts automatically when `apps/api/src/index.ts` boots. There is 
 1. Confirm `pnpm check` is green.
 2. Decide whether to pause for the manual Android/PWA verification items above before Phase 3, or accept them as tracked gaps.
 3. Supply real `FCM_SERVICE_ACCOUNT_JSON_PATH` and SMS gateway details only on a deployment, never in dev (per `CLAUDE.md`).
+
+## Capacitor Android follow-up
+
+The Android project, member-only APK download, Android Keystore-backed session storage and FCM subscription are implemented. The shell displays the same deployed web UI and notification taps open the member inbox. The release procedure and Firebase configuration are in [ANDROID.md](ANDROID.md). The first signed APK and AAB were built and their signatures verified using the fund's Firebase Android configuration. Publishing the APK and verifying delivery on a phone still require the web deployment and the Firebase server credential.

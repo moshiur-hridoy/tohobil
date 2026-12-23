@@ -26,7 +26,7 @@ public class SessionStoragePlugin extends Plugin {
     private static final int IV_BYTES = 12;
     private static final List<String> KEYS = Arrays.asList(
         "barakah.device_id", "barakah.install_id", "barakah.refresh_token",
-        "barakah.member_ref", "barakah.accounts"
+        "barakah.member_ref", "barakah.accounts", "barakah.nativeAppLock"
     );
 
     private SharedPreferences preferences() {

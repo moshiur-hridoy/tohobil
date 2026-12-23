@@ -16,7 +16,7 @@ import { api } from '../../lib/api';
 import { daysBetween, fmtDate, fmtInstant, fmtPeriod, todayDhaka } from '../../lib/dates';
 import { formatCount } from '../../lib/format';
 import { useCashByMethod } from '../../lib/useCashByMethod';
-import { arrearsOf, negClass, taka } from '../../lib/money';
+import { arrearsOf, negClass, payableOf, taka } from '../../lib/money';
 import { charityBalance, fundSplit } from '../../lib/nav';
 import { RoleBadges } from '../../components/RoleBadge';
 import type { AccountBalance, MatrixCell, MatrixResponse, MemberRow, NavResponse, Page, PaymentRow, SettlementView } from '../../lib/types';
@@ -373,6 +373,8 @@ interface StatusRow {
   cell: MatrixCell | null;
   /** Arrears across all months (overdue dues + unpaid fines), not just this one. */
   owes: bigint;
+  /** Total still to pay, including dues that are within their deadline. */
+  payable: bigint;
   /** This month's state, which the pill and the bar show. */
   month: 'overdue' | 'pending' | 'partial' | 'open' | 'paid';
   /** Set while the member is being paid out and leaving: the row is greyed and the pill says so. */
@@ -398,13 +400,14 @@ function MemberStatus({ matrix, members, period, settlements }: { matrix?: Matri
       const cell = m.cells[period] ?? null;
       const member = byId.get(m.member_id);
       const owes = member ? arrearsOf(member) : 0n;
+      const payable = member ? payableOf(member) : 0n;
       const month: StatusRow['month'] =
         cell?.pending ? 'pending'
         : cell?.status === 'paid' || cell?.status === 'paid_late' ? 'paid'
         : cell?.status === 'overdue' ? 'overdue'
         : cell?.status === 'partial' ? 'partial'
         : 'open';
-      return { id: m.member_id, code: m.member_code, photo: m.member_photo_file_id, name: m.member_name, roles: member?.roles, cell, owes, month, settling: settlingBy.get(m.member_id) ?? null };
+      return { id: m.member_id, code: m.member_code, photo: m.member_photo_file_id, name: m.member_name, roles: member?.roles, cell, owes, payable, month, settling: settlingBy.get(m.member_id) ?? null };
     })
     .sort((a, b) => rank(a) - rank(b) || (b.owes > a.owes ? 1 : b.owes < a.owes ? -1 : 0) || a.code.localeCompare(b.code));
 
@@ -480,8 +483,12 @@ function StatusTable({ rows }: { rows: StatusRow[] }) {
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 text-body font-semibold"><span className="shrink-0 text-xs text-muted tabular-nums">{r.code}</span><span className="truncate">{r.name}</span><RoleBadges roles={r.roles} /></p>
                   {r.cell && <p className="truncate text-xs text-muted tabular-nums sm:hidden">{taka(paid)} / {taka(due)}</p>}
-                  {r.month === 'partial' && r.owes === 0n && !r.settling && <p className="truncate text-xs text-warn">{t('adminDash.stillDue', { amount: taka(due - paid) })}</p>}
-                  {r.owes > 0n && !r.settling && <p className="truncate text-xs text-bad">{t('adminDash.owesTotal', { amount: taka(r.owes) })}</p>}
+                  {r.payable > 0n && !r.settling && (
+                    <p className={`truncate text-xs ${r.owes > 0n ? 'text-bad' : 'text-warn'}`}>{t('adminDash.payableTotal', { amount: taka(r.payable) })}</p>
+                  )}
+                  {r.payable > r.owes && !r.settling && (
+                    <p className="truncate text-xs text-muted">{t('adminUi.members.openPart', { amount: taka(r.payable - r.owes) })}</p>
+                  )}
                 </div>
               </div>
               <span role="cell" className="hidden text-body tabular-nums sm:block">{r.cell ? taka(due) : '—'}</span>

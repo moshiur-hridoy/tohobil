@@ -1,17 +1,40 @@
 import { useSyncExternalStore } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { isAndroidApp } from './android';
+import { readSessionValue, writeSessionValue } from './sessionStorage';
 
 /**
  * App lock: after the app has been out of sight for a while (or is opened fresh), this device asks for
  * the phone's own fingerprint, face or screen lock before showing anything.
  *
- * It is a lock on this device only. The check is the phone's own "is the owner there" check
- * (WebAuthn user verification); the server is not involved and nothing about it is sent anywhere.
+ * The check uses Android's biometric prompt in the APK and WebAuthn in the browser. The server
+ * is not involved and nothing about the check is sent anywhere.
  * It keeps a person who picks up an unlocked phone out of the app. It does not replace the PIN:
  * signing in still takes the member ID and PIN (ASSUMPTIONS.md 163).
  */
 
 const KEY_ON = 'barakah.appLock';
 const KEY_CRED = 'barakah.appLockCred';
+const KEY_ANDROID = 'barakah.nativeAppLock';
+const ANDROID_PLUGIN = 'BarakahAppLock';
+const androidLock = registerPlugin<{
+  isAvailable(): Promise<{ available: boolean }>;
+  authenticate(options: { title: string; cancel: string }): Promise<{ verified: boolean }>;
+}>(ANDROID_PLUGIN);
+
+export function isAndroidAppLockInstalled(): boolean {
+  return Capacitor.isPluginAvailable(ANDROID_PLUGIN);
+}
+
+async function verifyAndroidAppLock(): Promise<boolean> {
+  if (!isAndroidAppLockInstalled()) return false;
+  const { i18n } = await import('./i18n');
+  const result = await androidLock.authenticate({
+    title: i18n.t('appLock.title'),
+    cancel: i18n.t('common.cancel'),
+  });
+  return result.verified;
+}
 
 /** How long the app may stay out of sight before it locks again. */
 export const LOCK_AFTER_MS = 60_000;
@@ -35,8 +58,11 @@ function write(key: string, value: string | null): void {
   }
 }
 
-/** True when the lock is switched on for this device and has a saved credential. */
-export const isAppLockOn = (): boolean => read(KEY_ON) === '1' && read(KEY_CRED) !== null;
+/** Each platform records the opt-in after a successful prompt. */
+export const isAppLockOn = (): boolean =>
+  isAndroidApp()
+    ? readSessionValue(KEY_ANDROID) === '1'
+    : read(KEY_ON) === '1' && read(KEY_CRED) !== null;
 
 const notify = () => listeners.forEach((l) => l());
 
@@ -69,6 +95,9 @@ const random = (n: number): Uint8Array<ArrayBuffer> => crypto.getRandomValues(ne
 /** Does this device have a fingerprint, face or screen lock the browser can ask for? */
 export async function appLockSupported(): Promise<boolean> {
   try {
+    if (isAndroidApp()) {
+      return isAndroidAppLockInstalled() && (await androidLock.isAvailable()).available;
+    }
     if (typeof window === 'undefined' || !window.isSecureContext) return false;
     if (!('PublicKeyCredential' in window) || !navigator.credentials) return false;
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -79,6 +108,12 @@ export async function appLockSupported(): Promise<boolean> {
 
 /** Turn the lock on: the phone asks for the fingerprint once, and the new key is remembered here. */
 export async function enableAppLock(memberCode: string): Promise<boolean> {
+  if (isAndroidApp()) {
+    if (!(await verifyAndroidAppLock())) return false;
+    await writeSessionValue(KEY_ANDROID, '1');
+    notify();
+    return true;
+  }
   const cred = await navigator.credentials.create({
     publicKey: {
       rp: { name: 'Barakah Fund' },
@@ -102,6 +137,11 @@ export async function enableAppLock(memberCode: string): Promise<boolean> {
 
 /** Turn the lock off for this device. */
 export function disableAppLock(): void {
+  if (isAndroidApp()) {
+    if (readSessionValue(KEY_ANDROID) !== null) void writeSessionValue(KEY_ANDROID, null);
+    notify();
+    return;
+  }
   write(KEY_ON, null);
   write(KEY_CRED, null);
   notify();
@@ -109,9 +149,10 @@ export function disableAppLock(): void {
 
 /** Ask the phone for the fingerprint. True only when the owner was verified. */
 export async function verifyAppLock(): Promise<boolean> {
-  const id = read(KEY_CRED);
-  if (id === null) return false;
   try {
+    if (isAndroidApp()) return isAppLockOn() && (await verifyAndroidAppLock());
+    const id = read(KEY_CRED);
+    if (id === null) return false;
     const got = await navigator.credentials.get({
       publicKey: {
         challenge: random(32),

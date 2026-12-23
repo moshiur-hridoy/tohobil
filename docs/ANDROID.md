@@ -58,6 +58,8 @@ The **Download Android app** row appears in the authenticated member menu once t
 
 The member downloads the APK in their Android browser, opens it and follows Android's install prompt. Future web deploys supply the new UI on the next full app launch. A native change still requires a signed APK release.
 
+The Android app lock uses the system biometric prompt. On Android 11 and later it also accepts the device's screen lock. Members first sign in with their member ID and PIN, then enable the lock from the menu. The phone verifies the user when enabling the lock, on a fresh launch, and after the app has been in the background for at least a minute. The web release and an APK with the native app lock plugin must both be available for the switch to work in Android.
+
 ## Check before sharing
 
 - Confirm a signed-out request to `/api/v1/app/android/download` returns 401. Sign in to a staging or local account and download through the member menu.

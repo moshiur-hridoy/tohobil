@@ -1096,6 +1096,8 @@
     "title": "App lock with fingerprint",
     "hint": "When the app has been out of sight for more than a minute, it asks for the phone's fingerprint, face or screen lock. This phone only.",
     "unsupported": "This phone has no fingerprint or screen lock set up, or this browser does not offer it.",
+    "androidUnsupported": "Set up a fingerprint or a supported screen lock in your phone’s settings to turn on app lock.",
+    "androidUpdate": "Install the latest Android app to use fingerprint lock.",
     "enableFailed": "Could not turn it on. Try again with the phone's fingerprint or screen lock.",
     "lockedTitle": "The app is locked",
     "lockedHint": "Use the phone's fingerprint, face or screen lock to open it.",
@@ -1264,7 +1266,7 @@
     "matrixAction": "Open the matrix",
     "moreItems": "{{n}} more",
     "filterPartial": "Part paid",
-    "stillDue": "{{amount}} still due this month"
+    "payableTotal": "{{amount}} still to pay"
   },
   "matrixPage": {
     "title": "Matrix",

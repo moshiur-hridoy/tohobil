@@ -2,7 +2,8 @@ import { FingerprintIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { turnOffAppLock } from '../lib/accounts';
-import { appLockSupported, enableAppLock, useAppLockOn } from '../lib/appLock';
+import { isAndroidApp } from '../lib/android';
+import { appLockSupported, enableAppLock, isAndroidAppLockInstalled, useAppLockOn } from '../lib/appLock';
 import { useAuth } from '../lib/auth';
 import { Switch } from './ui';
 
@@ -15,6 +16,11 @@ export function AppLockRow({ className = '' }: { className?: string }) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const unavailableHint = !isAndroidApp()
+    ? 'appLock.unsupported'
+    : isAndroidAppLockInstalled()
+      ? 'appLock.androidUnsupported'
+      : 'appLock.androidUpdate';
 
   useEffect(() => {
     let live = true;
@@ -50,7 +56,7 @@ export function AppLockRow({ className = '' }: { className?: string }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{t('appLock.title')}</p>
-        <p className="text-sm text-muted">{supported === false ? t('appLock.unsupported') : t('appLock.hint')}</p>
+        <p className="text-sm text-muted">{t(supported === false ? unavailableHint : 'appLock.hint')}</p>
         {error && (
           <p role="alert" className="text-sm text-bad">
             {t('appLock.enableFailed')}

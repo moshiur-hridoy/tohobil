@@ -1,6 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appLockSupported, disableAppLock, enableAppLock, isAppLockOn, verifyAppLock } from './appLock';
 
+const android = vi.hoisted(() => ({
+  active: false,
+  installed: true,
+  isAvailable: vi.fn(async () => ({ available: true })),
+  authenticate: vi.fn(async (_labels: { title: string; cancel: string }) => ({ verified: true })),
+  storage: new Map<string, string>(),
+}));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isPluginAvailable: () => android.installed },
+  registerPlugin: () => ({ isAvailable: android.isAvailable, authenticate: android.authenticate }),
+}));
+vi.mock('./android', () => ({ isAndroidApp: () => android.active }));
+vi.mock('./sessionStorage', () => ({
+  readSessionValue: (key: string) => android.storage.get(key) ?? null,
+  writeSessionValue: (key: string, value: string | null) => {
+    if (value === null) android.storage.delete(key);
+    else android.storage.set(key, value);
+  },
+}));
+vi.mock('./i18n', () => ({ i18n: { t: (key: string) => key } }));
+
 class FakeCredential {
   rawId = new Uint8Array([1, 2, 250, 251, 252]).buffer;
 }
@@ -105,5 +127,52 @@ describe('disableAppLock', () => {
     disableAppLock();
     expect(isAppLockOn()).toBe(false);
     expect(localStorage.getItem('barakah.appLockCred')).toBeNull();
+  });
+});
+
+describe('Android app lock', () => {
+  beforeEach(() => {
+    android.active = true;
+    android.installed = true;
+    android.storage.clear();
+    android.isAvailable.mockClear().mockResolvedValue({ available: true });
+    android.authenticate.mockClear().mockResolvedValue({ verified: true });
+  });
+
+  afterEach(() => {
+    android.active = false;
+  });
+
+  it('requires a successful native prompt to enable and unlock', async () => {
+    await expect(appLockSupported()).resolves.toBe(true);
+    await expect(verifyAppLock()).resolves.toBe(false);
+    expect(android.authenticate).not.toHaveBeenCalled();
+
+    await expect(enableAppLock('M01')).resolves.toBe(true);
+    expect(android.authenticate).toHaveBeenCalledWith({
+      title: 'appLock.title',
+      cancel: 'common.cancel',
+    });
+    expect(isAppLockOn()).toBe(true);
+    expect(localStorage.getItem('barakah.appLockCred')).toBeNull();
+
+    android.authenticate.mockResolvedValueOnce({ verified: false });
+    await expect(verifyAppLock()).resolves.toBe(false);
+    await expect(verifyAppLock()).resolves.toBe(true);
+    disableAppLock();
+    expect(isAppLockOn()).toBe(false);
+  });
+
+  it('does not save opt-in when the system prompt is cancelled', async () => {
+    android.authenticate.mockResolvedValueOnce({ verified: false });
+    await expect(enableAppLock('M01')).resolves.toBe(false);
+    expect(isAppLockOn()).toBe(false);
+  });
+
+  it('leaves the lock unavailable on older APKs without the native plugin', async () => {
+    android.installed = false;
+    await expect(appLockSupported()).resolves.toBe(false);
+    await expect(enableAppLock('M01')).resolves.toBe(false);
+    expect(android.authenticate).not.toHaveBeenCalled();
   });
 });

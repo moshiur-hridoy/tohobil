@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { CheckSquareIcon, HouseIcon, ListIcon, PlusIcon, StackIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { api } from '../lib/api';
+import { isAndroidApp } from '../lib/android';
 import { useAuth } from '../lib/auth';
 import { useSyncPush } from '../lib/push';
 import type { ProposalSummary } from '../lib/types';
@@ -42,7 +43,7 @@ export function MemberLayout() {
   const myPhoto = useMyPhoto();
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-lg flex-col">
+    <div className={`mx-auto flex min-h-screen max-w-lg flex-col ${isAndroidApp() ? 'pt-[env(safe-area-inset-top,0px)]' : ''}`}>
       {/* Header: greeting on the left, notices bell on the right (design: Member · Home) */}
       {onHome && (
       <header className="flex items-center gap-3 px-4 pb-3 pt-4">

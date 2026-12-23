@@ -162,6 +162,7 @@ The app lock's screen (`components/AppLockGate.tsx`) is a full-screen `bg-backgr
 
 - Two shadows: `shadow-card` (resting) and `shadow-lift` (hover, popovers, dialogs). Their values come from the look (`theme.css`). Fields and secondary buttons get theirs from their class.
 - Spacing follows the 4px steps: `gap-3` between cards, `gap-5` between page sections on desktop, `p-4` inside cards.
+- In the Capacitor Android app, the member layout reserves the device's top safe-area inset before applying each page's usual spacing. The Home greeting keeps its `pt-4` below that inset.
 - Tap targets are at least 44px (`h-11`); small buttons are the only exception.
 - Pages never scroll sideways; check at 360px.
 - Motion is short (about 150ms) and respects reduced motion.

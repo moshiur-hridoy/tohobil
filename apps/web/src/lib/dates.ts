@@ -38,6 +38,11 @@ export function fmtPeriod(period: string): string {
   return fmtDate(`${period}-01`).replace(/^\S+\s+/, '');
 }
 
+/** "2026-10" as "অক্টোবর ২৬" for compact text with a full month name. */
+export function fmtPeriodShortYear(period: string): string {
+  return fmtPeriod(period).replace(/\S+$/, localDigits(period.slice(2, 4)));
+}
+
 /** "2026-11" as "নভে ২০২৬", only where a column is too narrow for the full name (the matrix header). */
 export function fmtPeriodShort(period: string): string {
   return formatDateDisplay(`${period}-01`, { digits: getDigits(), shortMonth: true }).replace(/^\S+\s+/, '');

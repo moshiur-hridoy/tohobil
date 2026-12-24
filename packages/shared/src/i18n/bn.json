@@ -40,7 +40,7 @@
     "underVerificationHint": "ক্যাশিয়ার আপনার পেমেন্ট যাচাই করছেন। এই সময় রিমাইন্ডার বন্ধ থাকে।",
     "myCapital": "আমার জমা মূলধন",
     "reachCashier": "পেমেন্ট পাতায় যান",
-    "memberDueOwes": "বাকি {{amount}}",
+    "memberDueOwes": "{{amount}} বাকি",
     "memberAllPaid": "পরিশোধিত",
     "loadFailed": "হিসাব আনা যায়নি।",
     "everyoneInMonth": "সবার অবস্থা",

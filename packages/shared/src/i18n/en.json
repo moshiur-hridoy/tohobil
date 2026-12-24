@@ -40,7 +40,7 @@
     "underVerificationHint": "The cashier is checking your payment. Reminders are paused.",
     "myCapital": "My paid-in capital",
     "reachCashier": "Open the payments page",
-    "memberDueOwes": "Remaining {{amount}}",
+    "memberDueOwes": "{{amount}} remaining",
     "memberAllPaid": "paid",
     "loadFailed": "Could not load the figures.",
     "everyoneInMonth": "Everyone's standing",

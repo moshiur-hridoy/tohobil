@@ -13,7 +13,7 @@ import { RoleBadges } from '../../components/RoleBadge';
 import { Avatar } from '../../components/MemberPhoto';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { fmtClock, fmtDate, fmtPeriod, todayDhaka } from '../../lib/dates';
+import { fmtClock, fmtDate, fmtPeriod, fmtPeriodShortYear, todayDhaka } from '../../lib/dates';
 import { arrearsOf, negClass, payableOf, profitPercent, taka } from '../../lib/money';
 import { owingByMonth } from '../../lib/owing';
 import { charityBalance, fundSplit, shareValue } from '../../lib/nav';
@@ -55,12 +55,16 @@ export function HomePage() {
   });
   const openVotes = proposals.data?.items.filter((p) => p.status === 'open') ?? [];
   const { enabled } = useFeatures();
+  const showCharity = enabled('feature_charity');
   const meeting = useQuery({ enabled: enabled('feature_meetings'), queryKey: ['meetings', 'next'], queryFn: () => api<{ meeting: MeetingRow | null }>('/meetings/next') });
   const nextMeeting = enabled('feature_meetings') ? meeting.data?.meeting : null;
   // The auditor decides value updates and reversals; without a computer this card is the way in.
   const isAuditor = !!me?.roles.includes('auditor');
   const isCashier = !!me?.roles.includes('cashier');
   const cashSplit = nav.data ? fundSplit(nav.data) : null;
+  const levyBalance = accounts.data
+    ? BigInt(accounts.data.items.find((account) => account.code === 'LEVY_CLEARING')?.natural_balance_paisa ?? '0')
+    : null;
   const approvals = useQuery({
     queryKey: ['approvals', 'pending'],
     enabled: isAuditor,
@@ -181,21 +185,30 @@ export function HomePage() {
           {mine && <p className="mt-0.5 text-xs text-muted">{t('home.sharesCount', { count: mine.shares })}</p>}
           {myCredit !== null && myCredit > 0n && <p className="text-xs font-semibold text-accent">{t('home.capitalAdvance', { amount: taka(myCredit) })}</p>}
         </div>
-        {/* Charity balance (18.2): fines and riba are donated at year end, never fund income */}
-        {enabled('feature_charity') && (
         <div className="col-span-2 rounded-lg border border-border bg-card shadow-card px-3.5 py-3">
-          <div className="flex items-center gap-3">
-            <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-            <h2 className="flex-1 text-meta font-normal text-muted">{t('home.charityToDonate')}</h2>
-            <p className="text-title font-bold">{accounts.data ? <AnimatedTaka paisa={charityBalance(accounts.data.items)} intro={intro} /> : '…'}</p>
-          </div>
-          {/* For the cashier, who counts the money: cash without the sadaqah, plus the sadaqah, is all the cash held. */}
-          {isCashier && cashSplit && (
-            <p className="mt-1.5 text-right text-xs text-muted">
-              {t('home.charityCashNote', { cash: taka(cashSplit.cash - cashSplit.charity), charity: taka(cashSplit.charity), total: taka(cashSplit.cash) })}
-            </p>
+          {showCharity && (
+            <>
+              <div className="flex items-center gap-3">
+                <Chip tone="bg-vio-bg text-vio" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+                <h2 className="flex-1 text-meta font-normal text-muted">{t('home.charityToDonate')}</h2>
+                <p className="text-title font-bold">{accounts.data ? <AnimatedTaka paisa={charityBalance(accounts.data.items)} intro={intro} /> : '…'}</p>
+              </div>
+              {/* The cashier reconciles cash held with and without the sadaqah balance. */}
+              {isCashier && cashSplit && (
+                <p className="mt-1.5 text-right text-xs text-muted">
+                  {t('home.charityCashNote', { cash: taka(cashSplit.cash - cashSplit.charity), charity: taka(cashSplit.charity), total: taka(cashSplit.cash) })}
+                </p>
+              )}
+            </>
           )}
-        </div>)}
+          <div className={`flex items-center gap-3 ${showCharity ? 'mt-3 border-t border-border pt-3' : ''}`}>
+            <Chip tone="bg-blue-bg text-blue" d="M4 7h16v13H4z M4 7l13-3v3 M14 12h6v4h-6a2 2 0 0 1 0-4z" />
+            <h2 className="flex-1 text-meta font-normal text-muted">{t('accountName.LEVY_CLEARING')}</h2>
+            <p className={`text-right text-title font-bold [overflow-wrap:anywhere] ${negClass(levyBalance)}`}>
+              {levyBalance === null ? '…' : <AnimatedTaka paisa={levyBalance} intro={intro} />}
+            </p>
+          </div>
+        </div>
       </section>
 
       {isAuditor && waitingApprovals > 0 && (
@@ -471,9 +484,9 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                     <Avatar fileId={m.member_photo_file_id} fallback={m.member_name.trim().charAt(0)} className={`h-[34px] w-[34px] text-sm font-bold ${isMe ? 'bg-accent-fill text-on-accent' : AVATAR[i % AVATAR.length]}`} />
                     <div className="min-w-0 flex-1">
                       <div className={`flex min-w-0 items-center gap-1.5 text-body ${isMe ? 'font-bold' : 'font-medium'}`}><span className="shrink-0 text-xs font-normal text-muted tabular-nums">{m.member_code}</span><span className="truncate">{m.member_name}</span><RoleBadges roles={member?.roles} /></div>
-                      {/* What went to the chosen month, whatever its state: an overdue month can be part paid. */}
+                      {/* An overdue month can be partly paid. Fully paid months already have a status pill. */}
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <span className="text-xs text-muted tabular-nums">{paid > 0n ? t('home.partPaid', { amount: taka(paid) }) : t('home.paidNothing')}</span>
+                        {!settled && <span className="text-xs text-muted tabular-nums">{paid > 0n ? t('home.partPaid', { amount: taka(paid) }) : t('home.paidNothing')}</span>}
                         <AheadBadge months={m.ahead_months} />
                       </div>
                     </div>
@@ -490,18 +503,16 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                             return hasBreakdown ? `${kind} ${taka(p.paisa)}` : kind;
                           }).join(' + ');
                           return (
-                            <li key={o.period ?? 'none'} className="text-xs">
-                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-ink2">
-                                <span>{o.period ? fmtPeriod(o.period) : t('home.otherFine')}</span>
-                                {!o.late && <span className="text-muted">{t('home.owingInTime')}</span>}
-                              </div>
-                              <p className="text-muted">
-                                {t('home.memberDueOwes', { amount: parts })}{' '}
-                                <span className="whitespace-nowrap">
-                                  {hasBreakdown && '= '}
-                                  <span className="font-semibold tabular-nums text-bad">{taka(o.total)}</span>
-                                </span>
-                              </p>
+                            <li key={o.period ?? 'none'} className="text-xs text-muted">
+                              <span className="whitespace-nowrap text-ink2">
+                                {o.period ? fmtPeriodShortYear(o.period) : t('home.otherFine')}:
+                              </span>{' '}
+                              {parts}{' '}
+                              <span className="whitespace-nowrap">
+                                {hasBreakdown && '= '}
+                                <span className="font-semibold tabular-nums text-bad">{t('home.memberDueOwes', { amount: taka(o.total) })}</span>
+                              </span>
+                              {!o.late && <> · <span className="whitespace-nowrap">{t('home.owingInTime')}</span></>}
                             </li>
                           );
                         })}

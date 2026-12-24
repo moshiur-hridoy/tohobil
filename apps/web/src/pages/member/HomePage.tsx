@@ -483,20 +483,30 @@ function EveryoneStanding({ members, intro }: { members?: MemberRow[]; intro: bo
                   {payable > 0n && (
                     <div className="ml-[46px] mt-1.5 rounded-md bg-[color-mix(in_srgb,var(--soft)_55%,var(--card))] px-3 py-2">
                       <ul className="space-y-1">
-                        {months.map((o) => (
-                          <li key={o.period ?? 'none'} className="flex items-start justify-between gap-3 text-xs">
-                            <span className="min-w-0 text-ink2">
-                              {[o.period ? fmtPeriod(o.period) : t('home.otherFine'), o.parts.length === 1 && o.period ? t(`home.owingKind.${o.parts[0]!.kind}`) : ''].filter(Boolean).join(' · ')}
-                              {o.parts.length > 1 && <span className="block text-muted">{o.parts.map((p) => `${t(`home.owingKind.${p.kind}`)} ${taka(p.paisa)}`).join(' + ')}</span>}
-                            </span>
-                            <span className="shrink-0 text-right">
-                              <span className={`block font-semibold tabular-nums ${o.late ? 'text-bad' : ''}`}>{taka(o.total)}</span>
-                              {!o.late && <span className="block text-muted">{t('home.owingInTime')}</span>}
-                            </span>
-                          </li>
-                        ))}
+                        {months.map((o) => {
+                          const hasBreakdown = o.parts.length > 1;
+                          const parts = o.parts.map((p) => {
+                            const kind = t(`home.owingKind.${p.kind}`);
+                            return hasBreakdown ? `${kind} ${taka(p.paisa)}` : kind;
+                          }).join(' + ');
+                          return (
+                            <li key={o.period ?? 'none'} className="text-xs">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-ink2">
+                                <span>{o.period ? fmtPeriod(o.period) : t('home.otherFine')}</span>
+                                {!o.late && <span className="text-muted">{t('home.owingInTime')}</span>}
+                              </div>
+                              <p className="text-muted">
+                                {t('home.memberDueOwes', { amount: parts })}{' '}
+                                <span className="whitespace-nowrap">
+                                  {hasBreakdown && '= '}
+                                  <span className="font-semibold tabular-nums text-bad">{taka(o.total)}</span>
+                                </span>
+                              </p>
+                            </li>
+                          );
+                        })}
                       </ul>
-                      {/* One month says it all on its own line; several need their sum. */}
+                      {/* A single month already shows the total. Several need a combined total. */}
                       {months.length !== 1 && (
                         <p className={`flex items-baseline justify-between gap-3 text-sm font-bold ${months.length ? 'mt-1.5 border-t border-border pt-1.5' : ''}`}>
                           <span>{t('home.stillToPay')}</span>

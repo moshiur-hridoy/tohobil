@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { MemberRow } from '../../apps/web/src/lib/types';
 import { DESKTOP, activate, issueCode, newPage, resetTotp, stepUp, tr } from '../helpers';
 
-test('dashboard shows the total payable while the overdue filter uses actual arrears', async ({ browser }) => {
+test('dashboard and member home show the same total payable', async ({ browser }) => {
   const { context, page } = await newPage(browser, DESKTOP);
   await resetTotp('M01');
   await page.route('**/api/v1/members', async (route) => {
@@ -10,7 +10,17 @@ test('dashboard shows the total payable while the overdue filter uses actual arr
     const data = (await response.json()) as { items: MemberRow[] };
     const items = data.items.map((member) => {
       if (member.code === 'M02') {
-        return { ...member, overdue_paisa: '900000', outstanding_fines_paisa: '23200', open_paisa: '20000' };
+        return {
+          ...member,
+          overdue_paisa: '723200',
+          outstanding_fines_paisa: '200000',
+          open_paisa: '20000',
+          owing: [
+            { period: member.current_period, kind: 'monthly', paisa: '723200', late: true },
+            { period: member.current_period, kind: 'levy', paisa: '20000', late: false },
+            { period: member.current_period, kind: 'fine', paisa: '200000', late: true },
+          ],
+        };
       }
       if (member.code === 'M03') {
         return { ...member, overdue_paisa: '0', outstanding_fines_paisa: '0', open_paisa: '20000' };
@@ -32,5 +42,13 @@ test('dashboard shows the total payable while the overdue filter uses actual arr
   await page.getByRole('tab', { name: new RegExp(tr('adminDash.filterOverdue')) }).click();
   await expect(row).toBeVisible();
   await expect(openOnly).toHaveCount(0);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/home');
+  const memberRow = page.getByRole('region', { name: tr('home.everyoneInMonth') })
+    .getByRole('listitem').filter({ has: page.getByText('M02', { exact: true }) });
+  const formula = memberRow.getByText('বাকি চাঁদা ৳৭,২৩২ + লেভি ৳২০০ + জরিমানা ৳২,০০০ = ৳৯,৪৩২', { exact: true });
+  await expect(formula).toBeVisible();
+  await expect(formula.getByText('৳৯,৪৩২', { exact: true })).toHaveClass(/\btext-bad\b/);
   await context.close();
 });

@@ -486,9 +486,6 @@ function StatusTable({ rows }: { rows: StatusRow[] }) {
                   {r.payable > 0n && !r.settling && (
                     <p className={`truncate text-xs ${r.owes > 0n ? 'text-bad' : 'text-warn'}`}>{t('adminDash.payableTotal', { amount: taka(r.payable) })}</p>
                   )}
-                  {r.payable > r.owes && !r.settling && (
-                    <p className="truncate text-xs text-muted">{t('adminUi.members.openPart', { amount: taka(r.payable - r.owes) })}</p>
-                  )}
                 </div>
               </div>
               <span role="cell" className="hidden text-body tabular-nums sm:block">{r.cell ? taka(due) : '—'}</span>

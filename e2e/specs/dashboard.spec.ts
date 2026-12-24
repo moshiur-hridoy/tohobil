@@ -36,9 +36,9 @@ test('dashboard and member home show the same total payable', async ({ browser }
 
   const row = page.getByRole('row').filter({ hasText: 'M02' });
   await expect(row.getByText(tr('adminDash.payableTotal', { amount: '৳৯,৪৩২' }), { exact: true })).toBeVisible();
-  await expect(row.getByText(tr('adminUi.members.openPart', { amount: '৳২০০' }), { exact: true })).toBeVisible();
   const openOnly = page.getByRole('row').filter({ hasText: 'M03' });
   await expect(openOnly.getByText(tr('adminDash.payableTotal', { amount: '৳২০০' }), { exact: true })).toBeVisible();
+  await expect(page.getByRole('row').getByText(tr('adminUi.members.openPart', { amount: '৳২০০' }), { exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: new RegExp(tr('adminDash.filterOverdue')) }).click();
   await expect(row).toBeVisible();
   await expect(openOnly).toHaveCount(0);
